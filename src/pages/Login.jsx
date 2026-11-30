@@ -12,6 +12,7 @@ function Login() {
 	const location = useLocation()
 	const [email, setEmail] = useState(location.state?.verifiedEmail || '')
 	const [password, setPassword] = useState('')
+	const [showPassword, setShowPassword] = useState(false)
 	const [isSubmitting, setIsSubmitting] = useState(false)
 	const [error, setError] = useState('')
 	const [toastMessage, setToastMessage] = useState(() => consumeAuthNotice() || location.state?.blockedMessage || '')
@@ -78,14 +79,30 @@ function Login() {
 				/>
 
 				<label htmlFor="password">Password</label>
-				<input
-					id="password"
-					type="password"
-					value={password}
-					onChange={(event) => setPassword(event.target.value)}
-					placeholder="••••••••"
-					required
-				/>
+				<div className="auth-password-wrap">
+					<input
+						id="password"
+						type={showPassword ? 'text' : 'password'}
+						value={password}
+						onChange={(event) => setPassword(event.target.value)}
+						placeholder="••••••••"
+						required
+						autoComplete="current-password"
+					/>
+					<button
+						type="button"
+						className="auth-password-toggle"
+						onClick={() => setShowPassword((current) => !current)}
+						aria-label={showPassword ? 'Hide password' : 'Show password'}
+						aria-pressed={showPassword}
+					>
+						{showPassword ? (
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7c1.5 0 2.9-0.3 4.1-0.9" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+						) : (
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+						)}
+					</button>
+				</div>
 
 				{error ? <p className="message error">{error}</p> : null}
 
@@ -102,4 +119,3 @@ function Login() {
 }
 
 export default Login
-

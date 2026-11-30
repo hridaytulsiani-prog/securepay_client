@@ -5,12 +5,14 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import Navbar from './Navbar'
 import CourierSetupModal from './CourierSetupModal'
-import { getCourierPreferences } from '../api/merchant'
+import RefundPolicyModal from './RefundPolicyModal'
+import { getCourierPreferences, getMerchantPolicy } from '../api/merchant'
 import { getUser, isAuthenticated } from '../utils/storage'
 import { hasIncompleteOnboardingProgress } from '../utils/onboardingProgress'
 
 function ProtectedRoute() {
 	const [showCourierSetup, setShowCourierSetup] = useState(null)
+	const [showPolicyGate, setShowPolicyGate] = useState(null)
 
 	useEffect(() => {
 		let active = true
@@ -38,6 +40,22 @@ function ProtectedRoute() {
 		return () => window.removeEventListener('securepay-courier-setup-complete', completeSetup)
 	}, [])
 
+	useEffect(() => {
+		if (showCourierSetup !== false) return undefined
+		let active = true
+		getMerchantPolicy()
+			.then((data) => {
+				if (active) setShowPolicyGate(!String(data.return_policy || '').trim() || !String(data.refund_policy || '').trim())
+			})
+			.catch((requestError) => {
+				console.error('Unable to load refund policy status:', requestError)
+				if (active) setShowPolicyGate(false)
+			})
+		return () => {
+			active = false
+		}
+	}, [showCourierSetup])
+
 	if (!isAuthenticated()) {
 		return <Navigate to="/login" replace />
 	}
@@ -48,6 +66,25 @@ function ProtectedRoute() {
 				<p className="courier-setup-loading">Loading your account setup...</p>
 			</div>
 		) : <CourierSetupModal />
+	}
+
+	if (showPolicyGate === null) {
+		return (
+			<div className="courier-setup-overlay" role="status">
+				<p className="courier-setup-loading">Loading your account setup...</p>
+			</div>
+		)
+	}
+
+	if (showPolicyGate) {
+		return (
+			<div className="app-layout">
+				<Navbar />
+				<div className="policy-gate-backdrop" role="presentation">
+					<RefundPolicyModal onSaved={() => setShowPolicyGate(false)} />
+				</div>
+			</div>
+		)
 	}
 
 	return (

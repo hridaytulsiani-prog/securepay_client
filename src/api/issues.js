@@ -54,7 +54,7 @@ export async function getMyOrders() {
 
 	return rows
 		.map((record) => ({
-			orderId: record.secureupi_order_id || record.pa_order_id || record.order_id || record.merchant_order_id || '',
+			orderId: record.merchant_order_id || record.order?.merchant_order_id || record.order_id || record.secureupi_order_id || record.pa_order_id || '',
 			awb: record.awb || record.shipment_id__awb || record.awb_number || '',
 			courier: record.courier || record.shipment_id__courier || '',
 			deliveryStatus:

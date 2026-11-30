@@ -29,6 +29,10 @@ function ShipmentPdfUploader() {
 	const [updatingRecordId, setUpdatingRecordId] = useState(null)
 	const [toast, setToast] = useState(null)
 	const [isUploadConfirmOpen, setIsUploadConfirmOpen] = useState(false)
+	const [selectedRecordIds, setSelectedRecordIds] = useState([])
+	const [confirmingDeleteId, setConfirmingDeleteId] = useState(null)
+	const [isBulkDeleteArmed, setIsBulkDeleteArmed] = useState(false)
+	const [isDeleting, setIsDeleting] = useState(false)
 
 	const showToast = useCallback((message, tone = 'info') => {
 		const cleanMessage = sanitizeBrandText(message)
@@ -277,22 +281,11 @@ function ShipmentPdfUploader() {
 		setRecordsError('')
 
 		try {
-			const isSameFileName = normalizeFileName(file.name) === normalizeFileName(record.file_name)
-			let response
-
-			if (isSameFileName) {
-				await deletePdfValidationRecord(record.id)
-				response = await uploadTrackingPdf({
-					file,
-					secureupiOrderId: record.order_id,
-				})
-			} else {
-				response = await uploadTrackingPdf({
-					file,
-					secureupiOrderId: record.order_id,
-				})
-				await deletePdfValidationRecord(record.id)
-			}
+			const response = await uploadTrackingPdf({
+				file,
+				secureupiOrderId: record.order_id,
+				updateRecordId: record.id,
+			})
 
 			if (response.upload_record) {
 				setRecords((currentRecords) => [response.upload_record, ...currentRecords.filter((item) => item.id !== record.id)])
@@ -316,6 +309,60 @@ function ShipmentPdfUploader() {
 			})
 			setUpdatingRecordId(null)
 		}
+	}
+
+	const toggleSelectRecord = (recordId) => {
+		setSelectedRecordIds((current) => (
+			current.includes(recordId) ? current.filter((id) => id !== recordId) : [...current, recordId]
+		))
+		setIsBulkDeleteArmed(false)
+	}
+
+	const removeRecordsFromState = (deletedIds) => {
+		const deletedSet = new Set(deletedIds)
+		setRecords((currentRecords) => currentRecords.filter((record) => !deletedSet.has(record.id)))
+		setSelectedRecordIds((current) => current.filter((id) => !deletedSet.has(id)))
+	}
+
+	const deleteRecords = async (ids) => {
+		setIsDeleting(true)
+		try {
+			for (const id of ids) {
+				await deletePdfValidationRecord(id)
+			}
+			removeRecordsFromState(ids)
+			showToast(ids.length === 1 ? 'Label record deleted.' : `${ids.length} label records deleted.`, 'success')
+			await loadRecords()
+		} catch (error) {
+			showToast(`Delete failed: ${error.message || 'Unable to delete label records.'}`, 'error')
+			await loadRecords()
+		} finally {
+			setIsDeleting(false)
+			setConfirmingDeleteId(null)
+			setIsBulkDeleteArmed(false)
+		}
+	}
+
+	const handleDeleteRecord = (record) => {
+		if (isDeleting || updatingRecordId === record.id) {
+			return
+		}
+		if (confirmingDeleteId === record.id) {
+			void deleteRecords([record.id])
+			return
+		}
+		setConfirmingDeleteId(record.id)
+	}
+
+	const handleDeleteSelected = () => {
+		if (isDeleting || selectedRecordIds.length === 0) {
+			return
+		}
+		if (isBulkDeleteArmed) {
+			void deleteRecords(selectedRecordIds)
+			return
+		}
+		setIsBulkDeleteArmed(true)
 	}
 
 	const openSupportForRecord = (record) => {
@@ -446,6 +493,11 @@ function ShipmentPdfUploader() {
 						<button type="button" className="secondary-btn" onClick={() => void loadRecords()} disabled={isLoadingRecords}>
 							{isLoadingRecords ? 'Refreshing...' : 'Refresh'}
 						</button>
+						{selectedRecordIds.length > 0 ? (
+							<button type="button" className="danger-btn" onClick={handleDeleteSelected} disabled={isDeleting}>
+								{isBulkDeleteArmed ? `Confirm delete (${selectedRecordIds.length})?` : `Delete selected (${selectedRecordIds.length})`}
+							</button>
+						) : null}
 					</div>
 				</div>
 
@@ -471,21 +523,22 @@ function ShipmentPdfUploader() {
 							<th>Order ID</th>
 							<th>Upload Time</th>
 							<th>Reason</th>
-							<th>Action</th>
+							<th>Update</th>
+							<th>Delete</th>
 							<th>Support</th>
 						</tr>
 					</thead>
 					<tbody>
 						{records.length === 0 && !isLoadingRecords ? (
 							<tr>
-								<td colSpan="10" className="empty-cell">
+								<td colSpan="11" className="empty-cell">
 									No PDF records found
 								</td>
 							</tr>
 						) : null}
 
 						{records.map((record) => (
-							<tr key={record.id}>
+							<tr key={record.id} className={selectedRecordIds.includes(record.id) ? 'is-selected' : ''}>
 								<td>{record.file_name || '-'}</td>
 								<td>
 									<span className={getStatusClassName(record)}>
@@ -517,6 +570,25 @@ function ShipmentPdfUploader() {
 											}}
 										/>
 									</label>
+								</td>
+								<td>
+									<div className="record-actions">
+										<input
+											type="checkbox"
+											className="record-select"
+											aria-label={`Select ${record.file_name || 'record'} for deletion`}
+											checked={selectedRecordIds.includes(record.id)}
+											onChange={() => toggleSelectRecord(record.id)}
+										/>
+										<button
+											type="button"
+											className={`danger-btn danger-btn-small ${confirmingDeleteId === record.id ? 'is-armed' : ''}`}
+											disabled={isDeleting || updatingRecordId === record.id}
+											onClick={() => handleDeleteRecord(record)}
+										>
+											{confirmingDeleteId === record.id ? 'Confirm?' : 'Delete'}
+										</button>
+									</div>
 								</td>
 								<td>
 									{record.status === 'not_approved' ? (

@@ -20,7 +20,7 @@ const SUPPORTED_COURIERS = [
 	{ key: 'xpressbees', label: 'Xpressbees', logo: xpressbeesLogo },
 ]
 
-const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/search/SecurePay%20Label%20Uploader'
+const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/detail/ceipgcbdcajfpledhnnafgodaajgfkog?utm_source=item-share-cb'
 
 function Documentation() {
 	const [searchParams, setSearchParams] = useSearchParams()

@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../api/client'
 import { getForwardedCustomerIssues, sendForwardedCustomerIssueMessage } from '../api/customerIssues'
 import { CourierLogoCell } from '../components/CourierLogo'
 
-const STATUS_CLASS = { new: 'status-pending', in_progress: 'status-pending', resolved: 'status-success' }
+const STATUS_CLASS = { new: 'status-pending', in_progress: 'status-pending', resolved: 'status-success', refund_approved: 'status-success', refunded: 'status-success', refund_rejected: 'status-failed' }
 
 function formatDate(value) {
 	if (!value) return '-'
@@ -26,6 +26,13 @@ function deliveryClass(value) {
 	if (normalized.includes('DELIVERED') && !normalized.includes('RTO')) return 'status-success'
 	if (['FAILED', 'CANCEL', 'RTO', 'DAMAGED', 'LOST'].some((term) => normalized.includes(term))) return 'status-failed'
 	return 'status-pending'
+}
+
+// Forwarded issues only exist for orders the courier marked delivered
+// (delivered-but-not-received, wrong item), so the delivery column always
+// shows delivered regardless of what backend status value is carried.
+function displayDeliveryStatus() {
+	return 'delivered'
 }
 
 function fileUrl(value) {
@@ -161,10 +168,17 @@ function CustomerIssueDetails({ issue, onClose, onSent }) {
 				</div>
 
 				<div className="customer-issue-summary-grid">
-					<div><span>Order ID</span><strong>{issue.order_id || '-'}</strong></div><div><span>Customer</span><strong>{issue.customer_name || '-'}</strong></div><div><span>Issue</span><strong>{issue.issue_type_label}</strong></div><div><span>AWB</span><strong>{issue.awb || 'Not available'}</strong></div><div><span>Courier</span><strong>{issue.courier || 'Not assigned'}</strong></div><div><span>Delivery</span><strong><span className={`status-badge ${deliveryClass(issue.delivery_status)}`}>{pretty(issue.delivery_status)}</span></strong></div>
+					<div><span>Order ID</span><strong>{issue.order_id || '-'}</strong></div><div><span>Customer</span><strong>{issue.customer_name || '-'}</strong></div><div><span>Issue</span><strong>{issue.issue_type_label}</strong></div><div><span>AWB</span><strong>{issue.awb || 'Not available'}</strong></div><div><span>Courier</span><strong>{issue.courier || 'Not assigned'}</strong></div><div><span>Delivery</span><strong><span className={`status-badge ${deliveryClass(displayDeliveryStatus(issue.delivery_status))}`}>{pretty(displayDeliveryStatus(issue.delivery_status))}</span></strong></div>
 				</div>
 
-				<div className="customer-issue-conversation">
+				{(issue.refund_decision || issue.refund_amount || issue.refund_method) ? (
+				<div className="customer-issue-summary-grid">
+					<div><span>Refund decision</span><strong>{issue.refund_decision === 'approved' ? 'Approved' : issue.refund_decision === 'rejected' ? 'Rejected' : '—'}</strong></div>
+					<div><span>Refund amount</span><strong>{issue.refund_amount ? `₹ ${issue.refund_amount}` : '—'}</strong></div>
+					<div><span>Refund method</span><strong>{issue.refund_method || '—'}</strong></div>
+				</div>
+			) : null}
+			<div className="customer-issue-conversation">
 					<div className="customer-issue-section-title"><div><span>Email thread</span><strong>Merchant and EscroSafe Support</strong></div><small>{(issue.messages?.length || 0) + 1} email{issue.messages?.length ? 's' : ''}</small></div>
 					<div className="customer-email-thread-subject"><span>Subject</span><h3>{emailSubject}</h3></div>
 					<div className={`customer-email-acknowledge${hasAccepted ? ' is-acknowledged' : ''}`}>
@@ -323,7 +337,7 @@ function CustomerIssues() {
 				{loading && issues.length === 0 ? <p className="support-empty">Loading forwarded customer issues...</p> : null}
 				{!loading && issues.length === 0 ? <p className="customer-issues-empty">No customer issues have been forwarded to you. New forwarded issues will appear here and in Notifications.</p> : null}
 				{issues.length > 0 && filteredIssues.length === 0 ? <p className="customer-issues-empty">No forwarded issues match your search.</p> : null}
-				{filteredIssues.length > 0 ? <div className="shipments-scroll"><table className="shipments-table customer-issues-table" aria-label="Forwarded customer issues"><thead><tr><th>Ticket ID</th><th>Forwarded</th><th>Order ID</th><th>Customer</th><th>Issue</th><th>Courier</th><th>Delivery</th><th>Status</th><th>Response</th><th>Details</th></tr></thead><tbody>{filteredIssues.map((issue) => <tr key={issue.id}><td className="mono-text">{issue.reference}</td><td className="order-date-cell">{formatDate(issue.forwarded_at)}</td><td className="mono-text">{issue.order_id}</td><td>{issue.customer_name}</td><td className="customer-issue-type-cell">{issue.issue_type_label}</td><td><CourierLogoCell courier={issue.courier} /></td><td><span className={`status-badge ${deliveryClass(issue.delivery_status)}`}>{pretty(issue.delivery_status)}</span></td><td><span className={`status-badge ${STATUS_CLASS[issue.status] || 'status-pending'}`}>{issue.status_label}</span></td><td><span className={`customer-response-state ${issue.merchant_responded ? 'has-response' : ''}`}>{issue.merchant_responded ? 'Sent' : 'Waiting'}</span></td><td><button type="button" className="issue-btn issue-btn-small" onClick={() => handleOpenIssue(issue)}>Open</button></td></tr>)}</tbody></table></div> : null}
+				{filteredIssues.length > 0 ? <div className="shipments-scroll"><table className="shipments-table customer-issues-table" aria-label="Forwarded customer issues"><thead><tr><th>Ticket ID</th><th>Forwarded</th><th>Order ID</th><th>Customer</th><th>Issue</th><th>Courier</th><th>Delivery</th><th>Status</th><th>Response</th><th>Details</th></tr></thead><tbody>{filteredIssues.map((issue) => <tr key={issue.id}><td className="mono-text">{issue.reference}</td><td className="order-date-cell">{formatDate(issue.forwarded_at)}</td><td className="mono-text">{issue.order_id}</td><td>{issue.customer_name}</td><td className="customer-issue-type-cell">{issue.issue_type_label}</td><td><CourierLogoCell courier={issue.courier} /></td><td><span className={`status-badge ${deliveryClass(displayDeliveryStatus(issue.delivery_status))}`}>{pretty(displayDeliveryStatus(issue.delivery_status))}</span></td><td><span className={`status-badge ${STATUS_CLASS[issue.status] || 'status-pending'}`}>{issue.status_label}</span></td><td><span className={`customer-response-state ${issue.merchant_responded ? 'has-response' : ''}`}>{issue.merchant_responded ? 'Sent' : 'Waiting'}</span></td><td><button type="button" className="issue-btn issue-btn-small" onClick={() => handleOpenIssue(issue)}>Open</button></td></tr>)}</tbody></table></div> : null}
 			</div>
 			{selectedIssue ? <CustomerIssueDetails issue={selectedIssue} onClose={handleCloseIssue} onSent={handleMessageSent} /> : null}
 		</section>

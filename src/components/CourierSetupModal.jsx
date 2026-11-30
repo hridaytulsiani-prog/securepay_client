@@ -16,7 +16,7 @@ const ONBOARDING_STEPS = [
 	{ key: 'extension', label: 'Browser extension', description: 'Optionally prepare faster shipment-label capture.' },
 ]
 
-const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/search/SecurePay%20Label%20Uploader'
+const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/detail/ceipgcbdcajfpledhnnafgodaajgfkog?utm_source=item-share-cb'
 
 const EMPTY_KYC = {
 	vendor_name: '',

@@ -5,10 +5,11 @@
 // backend never returns a token/user on signup, so the `result?.token`
 // branch below is currently unreachable — it always falls through to
 // navigate('/login').
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { sendRegisterOtp, verifyRegisterOtp } from '../api/auth'
 import escrosafeLogo from '../assets/escrosafe-logo.png'
+import Terms from './Terms'
 import { isAuthenticated } from '../utils/storage'
 
 function Register() {
@@ -18,15 +19,18 @@ function Register() {
 	const [phone, setPhone] = useState('')
 	const [address, setAddress] = useState('')
 	const [password, setPassword] = useState('')
+	const [showPassword, setShowPassword] = useState(false)
 	const [acceptedTerms, setAcceptedTerms] = useState(false)
 	const [isSubmitting, setIsSubmitting] = useState(false)
 	const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
 	const [error, setError] = useState('')
 	const [toastMessage, setToastMessage] = useState('')
 	const [showOtpModal, setShowOtpModal] = useState(false)
+	const [showTermsModal, setShowTermsModal] = useState(false)
 	const [otpCode, setOtpCode] = useState('')
 	const [pendingRegistration, setPendingRegistration] = useState(null)
 	const [resendSeconds, setResendSeconds] = useState(0)
+	const otpRefs = useRef([])
 
 	useEffect(() => {
 		if (!toastMessage) {
@@ -51,7 +55,9 @@ function Register() {
 			setResendSeconds((currentSeconds) => Math.max(0, currentSeconds - 1))
 		}, 1000)
 
-		return () => window.clearTimeout(timerId)
+		return () => {
+			window.clearTimeout(timerId)
+		}
 	}, [resendSeconds])
 
 	if (isAuthenticated()) {
@@ -63,6 +69,44 @@ function Register() {
 		window.setTimeout(() => {
 			setToastMessage(message)
 		}, 0)
+	}
+
+	const setOtpDigit = (index, rawValue) => {
+		const digit = String(rawValue || '').replace(/\D/g, '').slice(-1)
+		setOtpCode((current) => {
+			const next = [0, 1, 2, 3, 4, 5].map((position) => current[position] || '')
+			next[index] = digit
+			return next.join('')
+		})
+		if (digit && index < 5) {
+			const nextInput = otpRefs.current[index + 1]
+			if (nextInput) nextInput.focus()
+		}
+	}
+
+	const handleOtpKeyDown = (index, event) => {
+		if (event.key !== 'Backspace' || otpCode[index] || index === 0) {
+			return
+		}
+		event.preventDefault()
+		setOtpCode((current) => {
+			const next = [0, 1, 2, 3, 4, 5].map((position) => current[position] || '')
+			next[index - 1] = ''
+			return next.join('')
+		})
+		const prevInput = otpRefs.current[index - 1]
+		if (prevInput) prevInput.focus()
+	}
+
+	const handleOtpPaste = (event) => {
+		event.preventDefault()
+		const digits = ((event.clipboardData && event.clipboardData.getData('text')) || '').replace(/\D/g, '').slice(0, 6)
+		if (!digits) {
+			return
+		}
+		setOtpCode(digits)
+		const target = otpRefs.current[Math.min(digits.length, 5)]
+		if (target) target.focus()
 	}
 
 	const handleSubmit = async (event) => {
@@ -225,15 +269,31 @@ function Register() {
 
 				<label className="auth-field" htmlFor="password">
 					<span>Password</span>
-					<input
-						id="password"
-						type="password"
-						value={password}
-						onChange={(event) => setPassword(event.target.value)}
-						placeholder="Use at least 8 characters"
-						minLength={8}
-						required
-					/>
+					<div className="auth-password-wrap">
+						<input
+							id="password"
+							type={showPassword ? 'text' : 'password'}
+							value={password}
+							onChange={(event) => setPassword(event.target.value)}
+							placeholder="Use at least 8 characters"
+							minLength={8}
+							autoComplete="new-password"
+							required
+						/>
+						<button
+							type="button"
+							className="auth-password-toggle"
+							onClick={() => setShowPassword((current) => !current)}
+							aria-label={showPassword ? 'Hide password' : 'Show password'}
+							aria-pressed={showPassword}
+						>
+							{showPassword ? (
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7c1.5 0 2.9-0.3 4.1-0.9" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+							) : (
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+							)}
+						</button>
+					</div>
 				</label>
 
 				<label className="terms-check" htmlFor="acceptedTerms">
@@ -250,16 +310,15 @@ function Register() {
 					/>
 					<span>
 						I accept the{' '}
-						<Link className="terms-link" to="/terms" target="_blank" rel="noreferrer">
+						<button type="button" className="terms-link" onClick={() => setShowTermsModal(true)}>
 							Terms &amp; Conditions
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-						</Link>
+						</button>
 					</span>
 				</label>
 
 				{error ? <p className="message error">{error}</p> : null}
 				{toastMessage ? (
-					<div className="auth-toast auth-toast-error" role="status" aria-live="polite">
+					<div className="auth-toast auth-toast-error auth-toast-float" role="status" aria-live="polite">
 						{toastMessage}
 					</div>
 				) : null}
@@ -285,20 +344,27 @@ function Register() {
 						<p>
 							We sent a 6 digit code to <strong>{pendingRegistration?.merchant_email}</strong>.
 						</p>
-						<label className="auth-field" htmlFor="registerOtp">
-							<span>Verification code</span>
-							<input
-								id="registerOtp"
-								type="text"
-								inputMode="numeric"
-								maxLength={6}
-								value={otpCode}
-								onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-								placeholder="123456"
-								autoFocus
-								required
-							/>
-						</label>
+						<div className="auth-otp-field">
+							<span id="registerOtpLabel">Verification code</span>
+							<div className="auth-otp-boxes" onPaste={handleOtpPaste}>
+								{[0, 1, 2, 3, 4, 5].map((index) => (
+									<input
+										key={index}
+										id={index === 0 ? 'registerOtp' : `registerOtp${index}`}
+										ref={(element) => { otpRefs.current[index] = element }}
+										type="text"
+										inputMode="numeric"
+										maxLength={1}
+										value={otpCode[index] || ''}
+										onChange={(event) => setOtpDigit(index, event.target.value)}
+										onKeyDown={(event) => handleOtpKeyDown(index, event)}
+										aria-label={`Digit ${index + 1} of the 6 digit code`}
+										autoComplete="one-time-code"
+										required={index === 0}
+									/>
+								))}
+							</div>
+						</div>
 						{error ? <p className="message error">{error}</p> : null}
 						<div className="securepay-modal-actions">
 							<button
@@ -314,6 +380,28 @@ function Register() {
 							</button>
 						</div>
 					</form>
+				</div>
+			) : null}
+			{showTermsModal ? (
+				<div className="securepay-modal-backdrop" role="presentation" onMouseDown={() => setShowTermsModal(false)}>
+					<section className="customer-issue-detail-modal terms-modal" role="dialog" aria-modal="true" aria-labelledby="terms-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+						<div className="issue-modal-head">
+							<div>
+								<span className="customer-issue-modal-kicker">Merchant Terms</span>
+								<h2 id="terms-modal-title">Terms and Conditions</h2>
+							</div>
+							<button type="button" className="issue-modal-close" aria-label="Close terms" onClick={() => setShowTermsModal(false)}>
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+							</button>
+						</div>
+						<div className="terms-modal-body">
+							<Terms />
+						</div>
+						<div className="terms-modal-actions">
+							<button type="button" className="issue-btn" onClick={() => setShowTermsModal(false)}>Close</button>
+							<button type="button" className="issue-btn issue-btn-primary" onClick={() => { setAcceptedTerms(true); setToastMessage(''); setShowTermsModal(false) }}>I accept</button>
+						</div>
+					</section>
 				</div>
 			) : null}
 		</section>

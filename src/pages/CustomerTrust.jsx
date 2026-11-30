@@ -508,7 +508,9 @@ function CustomerTrust() {
 	const [timelineRef, timelineVisible] = useReveal()
 	const [faqRef, faqVisible] = useReveal()
 	const [contactRef, contactVisible] = useReveal()
-	const [contactForm, setContactForm] = useState({ name: '', email: '', orderId: '', message: '', website: '' })
+	const [contactPhoto, setContactPhoto] = useState(null);
+	const photoInputRef = useRef(null);
+	const [contactForm, setContactForm] = useState({ name: '', email: '', orderId: '', topic: '', message: '', website: '' })
 	// idle | sending | sent | error
 	const [contactStatus, setContactStatus] = useState({ state: 'idle', text: '' })
 	const [demoPlaySignal, setDemoPlaySignal] = useState(0)
@@ -531,11 +533,35 @@ function CustomerTrust() {
 			return undefined
 		}
 		const timer = window.setTimeout(() => {
-			setContactForm({ name: '', email: '', orderId: '', message: '', website: '' })
+			setContactForm({ name: '', email: '', orderId: '', topic: '', message: '', website: '' })
+			setContactPhoto(null);
+			if (photoInputRef.current) photoInputRef.current.value = '';
 			setContactStatus({ state: 'idle', text: '' })
 		}, 10000)
 		return () => window.clearTimeout(timer)
 	}, [contactStatus.state])
+
+		const handleTopicChange = (event) => {
+		const next = event.target.value;
+		setContactForm((current) => ({ ...current, topic: next }));
+		if (next !== 'Return / refund request') {
+			setContactPhoto(null);
+			if (photoInputRef.current) photoInputRef.current.value = '';
+		}
+	};
+
+	const handlePhotoChange = (event) => {
+		const file = event.target.files && event.target.files[0];
+		if (!file) { setContactPhoto(null); return; }
+		if (file.size > 5 * 1024 * 1024) {
+			setContactStatus({ state: 'error', text: t('Photo must be 5 MB or smaller.') });
+			setContactPhoto(null);
+			event.target.value = '';
+			return;
+		}
+		setContactStatus({ state: 'idle', text: '' });
+		setContactPhoto(file);
+	};
 
 	const handleContactSubmit = async (event) => {
 		event.preventDefault()
@@ -544,17 +570,18 @@ function CustomerTrust() {
 		}
 		setContactStatus({ state: 'sending', text: '' })
 		try {
-			const response = await fetch(`${API_BASE_URL}/adminpanel/contact/`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					name: contactForm.name.trim(),
-					email: contactForm.email.trim(),
-					order_id: contactForm.orderId.trim(),
-					message: contactForm.message.trim(),
-					website: contactForm.website,
-				}),
-			})
+			const formData = new FormData();
+			formData.append('name', contactForm.name.trim());
+			formData.append('email', contactForm.email.trim());
+			formData.append('order_id', contactForm.orderId.trim());
+			formData.append('topic', contactForm.topic);
+			formData.append('message', contactForm.message.trim());
+			formData.append('website', contactForm.website);
+			if (contactPhoto) formData.append('attachment', contactPhoto);
+			const response = await fetch(API_BASE_URL + '/adminpanel/contact/', {
+			  method: 'POST',
+			  body: formData,
+			});
 			const data = await response.json().catch(() => null)
 			if (!response.ok) {
 				throw new Error((data && data.error) || t('Could not send your message. Please try again.'))
@@ -906,6 +933,21 @@ function CustomerTrust() {
 								<input type="text" value={contactForm.orderId} onChange={(event) => setContactForm({ ...contactForm, orderId: event.target.value })} placeholder="SP_1001" />
 							</label>
 							<label className="is-wide">
+								<span>{t('What is this about?')}</span>
+								<select required value={contactForm.topic} onChange={handleTopicChange}>
+								<option value="">{t('Select a topic')}</option>
+								<option value="General question">{t('General question')}</option>
+								<option value="Return / refund request">{t('Return / refund request')}</option>
+								</select>
+							</label>
+							{contactForm.topic === 'Return / refund request' && (
+							<label className="is-wide">
+								<span>{t('Photo proof (optional)')}</span>
+								<input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} />
+								<small>{t('Attach a photo as proof (JPG, PNG or WebP, up to 5 MB).')}</small>
+							</label>
+							)}
+							<label className="is-wide">
 								<span>{t('Your message')}</span>
 								<textarea required rows="3" value={contactForm.message} onChange={(event) => setContactForm({ ...contactForm, message: event.target.value })} placeholder={t('How can we help?')} />
 							</label>
@@ -934,7 +976,7 @@ function CustomerTrust() {
 
 			<footer className="buyer-footer">
 				<span>© {new Date().getFullYear()} EscroSafe.</span>
-				<Link to="/terms">{t('Terms & Conditions')}</Link>
+				<Link to="/customer-terms">{t('Terms & Conditions')}</Link>
 			</footer>
 		</div>
 	)

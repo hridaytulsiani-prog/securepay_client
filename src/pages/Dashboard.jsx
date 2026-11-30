@@ -141,7 +141,7 @@ function matchesDeliveryStatus(status, selectedStatus) {
 // normalizes both into one consistent row shape for the table below.
 function normalizeShipment(record) {
 	const awb = record.awb || record.shipment_id__awb || record.awb_number || record.id || ''
-	const orderId = record.secureupi_order_id || record.pa_order_id || record.order_id || record.merchant_order_id || ''
+	const orderId = record.merchant_order_id || record.order?.merchant_order_id || record.order_id || record.secureupi_order_id || record.pa_order_id || ''
 	const courier = record.courier || record.shipment_id__courier || ''
 	const deliveryStatus =
 		record.normalized_status ||

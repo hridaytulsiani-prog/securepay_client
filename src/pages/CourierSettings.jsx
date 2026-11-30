@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getCheckoutSessions, getCourierPreferences, getMerchantKyc, saveCourierPreferences, updateMerchantKyc } from '../api/merchant'
+import { useEffect, useRef, useState } from 'react'
+import { getCheckoutSessions, getCourierPreferences, getMerchantKyc, getMerchantPolicy, saveCourierPreferences, saveMerchantPolicy, updateMerchantKyc } from '../api/merchant'
 import { API_BASE_URL } from '../api/client'
 import { BLUE_DART_PLANS, COURIERS } from '../constants/couriers'
 import { getUser } from '../utils/storage'
@@ -8,8 +8,9 @@ import { readStoredStorePlatform, storeStorePlatform } from '../constants/storeP
 import { StorePlatformPicker, WordPressPluginPanel } from '../components/StoreIntegration'
 import { CourierLogoCell } from '../components/CourierLogo'
 import chromeLogo from '../assets/platforms/chrome-logo.svg'
+import omniwareLogo from '../assets/omniware-logo.svg'
 
-const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/search/SecurePay%20Label%20Uploader'
+const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/detail/ceipgcbdcajfpledhnnafgodaajgfkog?utm_source=item-share-cb'
 // In local development the public button, checkout and API proxy all run on
 // the current Vite origin. Production keeps using the explicitly configured
 // Escrosafe domains from .env.production.
@@ -50,6 +51,9 @@ function CourierSettings() {
 	const [saving, setSaving] = useState(false)
 	const [selectedCouriers, setSelectedCouriers] = useState([])
 	const [blueDartPlan, setBlueDartPlan] = useState('')
+	const [isEditingCouriers, setIsEditingCouriers] = useState(false)
+	const [draftCouriers, setDraftCouriers] = useState([])
+	const [draftBlueDartPlan, setDraftBlueDartPlan] = useState('')
 	const [message, setMessage] = useState('')
 	const [error, setError] = useState('')
 	const [kycStep, setKycStep] = useState(1)
@@ -67,6 +71,20 @@ function CourierSettings() {
 	const [testIntegrationMessage, setTestIntegrationMessage] = useState('')
 	const [buttonTheme] = useState(readStoredButtonTheme)
 	const [storePlatform, setStorePlatform] = useState(readStoredStorePlatform)
+	const [returnPolicy, setReturnPolicy] = useState('')
+	const [refundPolicy, setRefundPolicy] = useState('')
+	const [refundDetails, setRefundDetails] = useState('')
+	const [refundMethods, setRefundMethods] = useState([])
+	const [returnDraft, setReturnDraft] = useState('')
+	const [refundDraft, setRefundDraft] = useState('')
+	const [detailsDraft, setDetailsDraft] = useState('')
+	const [methodDraft, setMethodDraft] = useState('')
+	const [policyLoading, setPolicyLoading] = useState(true)
+	const [policySaving, setPolicySaving] = useState(false)
+	const [isEditingPolicy, setIsEditingPolicy] = useState(false)
+	const [policyMessage, setPolicyMessage] = useState('')
+	const policyMessageTimer = useRef(null)
+	const [policyError, setPolicyError] = useState('')
 	const activeTheme = BUTTON_THEMES.find((theme) => theme.key === buttonTheme) || BUTTON_THEMES[0]
 	const securePayButtonSnippet = buildSecurePayButtonSnippet(merchantKey, buttonTheme)
 
@@ -112,31 +130,63 @@ function CourierSettings() {
 			.finally(() => setKycLoading(false))
 	}, [])
 
+	useEffect(() => {
+		getMerchantPolicy()
+			.then((data) => {
+				setReturnPolicy(String(data.return_policy || ''))
+				setRefundPolicy(String(data.refund_policy || ''))
+				setRefundDetails(String(data.refund_details || ''))
+				setRefundMethods(Array.isArray(data.refund_methods) ? data.refund_methods.filter(Boolean).map(String) : [])
+			})
+			.catch((requestError) => setPolicyError(requestError.message || 'Could not load refund policy.'))
+			.finally(() => setPolicyLoading(false))
+	}, [])
+
+	useEffect(() => () => {
+		if (policyMessageTimer.current) window.clearTimeout(policyMessageTimer.current)
+	}, [])
+
+	function startCourierEdit() {
+		setError('')
+		setMessage('')
+		setDraftCouriers(selectedCouriers)
+		setDraftBlueDartPlan(blueDartPlan)
+		setIsEditingCouriers(true)
+	}
+	function cancelCourierEdit() {
+		setError('')
+		setDraftCouriers(selectedCouriers)
+		setDraftBlueDartPlan(blueDartPlan)
+		setIsEditingCouriers(false)
+	}
 	function toggleCourier(key) {
 		setError('')
 		setMessage('')
-		setSelectedCouriers((current) => {
+		setDraftCouriers((current) => {
 			if (current.includes(key)) {
-				if (key === 'blue_dart') setBlueDartPlan('')
+				if (key === 'blue_dart') setDraftBlueDartPlan('')
 				return current.filter((courier) => courier !== key)
 			}
 			return [...current, key]
 		})
 	}
 
-	async function handleSubmit(event) {
+	async function handleCourierSave(event) {
 		event.preventDefault()
 		setError('')
 		setMessage('')
 
-		if (!selectedCouriers.length) return setError('Select at least one courier partner.')
-		if (selectedCouriers.includes('blue_dart') && !blueDartPlan) return setError('Choose a Blue Dart service plan.')
-		if (blueDartPlan === 'basic') return setError('EscroSafe supports only OTP-enabled Blue Dart plans.')
+		if (!draftCouriers.length) return setError('Select at least one courier partner.')
+		if (draftCouriers.includes('blue_dart') && !draftBlueDartPlan) return setError('Choose a Blue Dart service plan.')
+		if (draftBlueDartPlan === 'basic') return setError('EscroSafe supports only OTP-enabled Blue Dart plans.')
 
 		setSaving(true)
 		try {
-			await saveCourierPreferences({ couriers: selectedCouriers, blue_dart_plan: blueDartPlan })
-			setMessage('Settings updated successfully.')
+			await saveCourierPreferences({ couriers: draftCouriers, blue_dart_plan: draftBlueDartPlan })
+			setSelectedCouriers(draftCouriers)
+			setBlueDartPlan(draftBlueDartPlan)
+			setIsEditingCouriers(false)
+			setMessage('Courier partners updated successfully.')
 			window.dispatchEvent(new Event('securepay-courier-settings-updated'))
 		} catch (requestError) {
 			setError(requestError.message || 'Could not update courier settings.')
@@ -148,6 +198,64 @@ function CourierSettings() {
 	function chooseStorePlatform(key) {
 		setStorePlatform(key)
 		storeStorePlatform(key)
+	}
+
+	function startPolicyEdit() {
+		setPolicyError('')
+		setPolicyMessage('')
+		setReturnDraft(returnPolicy)
+		setRefundDraft(refundPolicy)
+		setDetailsDraft(refundDetails)
+		setMethodDraft('')
+		setIsEditingPolicy(true)
+	}
+
+	function addPolicyMethod() {
+		const name = methodDraft.trim()
+		setPolicyError('')
+		if (!name) return
+		if (refundMethods.some((method) => method.toLowerCase() === name.toLowerCase())) {
+			setMethodDraft('')
+			return
+		}
+		if (refundMethods.length >= 10) {
+			setPolicyError('You can add up to 10 refund methods.')
+			return
+		}
+		setRefundMethods((current) => [...current, name.slice(0, 80)])
+		setMethodDraft('')
+	}
+
+	function removePolicyMethod(name) {
+		setRefundMethods((current) => current.filter((method) => method !== name))
+	}
+
+	async function savePolicy(event) {
+		event.preventDefault()
+		setPolicyError('')
+		setPolicyMessage('')
+		if (!returnDraft.trim() || !refundDraft.trim()) return setPolicyError('Write both your return policy and your refund policy before saving.')
+		setPolicySaving(true)
+		try {
+			const data = await saveMerchantPolicy({
+				return_policy: returnDraft.trim(),
+				refund_policy: refundDraft.trim(),
+				refund_details: detailsDraft.trim(),
+				refund_methods: refundMethods,
+			})
+			setReturnPolicy(String(data.return_policy || ''))
+			setRefundPolicy(String(data.refund_policy || ''))
+			setRefundDetails(String(data.refund_details || ''))
+			setRefundMethods(Array.isArray(data.refund_methods) ? data.refund_methods.filter(Boolean).map(String) : [])
+			setIsEditingPolicy(false)
+			setPolicyMessage('Return & refund policies saved.')
+			if (policyMessageTimer.current) window.clearTimeout(policyMessageTimer.current)
+			policyMessageTimer.current = window.setTimeout(() => setPolicyMessage(''), 3000)
+		} catch (requestError) {
+			setPolicyError(requestError.message || 'Could not save policies.')
+		} finally {
+			setPolicySaving(false)
+		}
 	}
 
 	async function copyButtonSnippet() {
@@ -227,6 +335,10 @@ function CourierSettings() {
 		setKycMessage('')
 		setKycSaving(true)
 		try {
+			if (/[^0-9]/.test(kyc.account_number || '')) {
+				setKycError('Re-enter your full bank account number to confirm the changes.')
+				return
+			}
 			const data = await updateMerchantKyc(isEditingKyc ? { ...kyc, action: 'modify' } : kyc)
 			setKycProfile(data)
 			setIsEditingKyc(false)
@@ -241,6 +353,24 @@ function CourierSettings() {
 	function editApprovedKyc() {
 		setKycError('')
 		setKycMessage('')
+		const details = kycProfile?.details || {}
+		const defaults = kycProfile?.defaults || {}
+		setKyc((current) => ({
+			...current,
+			vendor_name: details.vendor_name || defaults.vendor_name || '',
+			vendor_contact_email: details.vendor_contact_email || defaults.vendor_contact_email || '',
+			vendor_contact_num: details.vendor_contact_num || defaults.vendor_contact_num || '',
+			vendor_contact_address: details.vendor_contact_address || defaults.vendor_contact_address || '',
+			vendor_pan: details.vendor_pan_masked || '',
+			settlement_method: 'bank',
+			account_name: details.account_name || '',
+			account_number: details.account_number_masked || '',
+			ifsc_code: details.ifsc_code || '',
+			bank_name: details.bank_name || '',
+			bank_branch: details.bank_branch || '',
+			activate_bharat_qr: Boolean(details.bharat_qr_requested),
+			aadhar_number: '',
+		}))
 		setKycStep(1)
 		setIsEditingKyc(true)
 	}
@@ -290,14 +420,38 @@ function CourierSettings() {
 						<p>Update the courier partners your business currently uses for shipment tracking and delivery checks.</p>
 					</div>
 				</div>
-				{loading ? <p className="courier-setup-loading">Loading courier settings...</p> : (
-					<form onSubmit={handleSubmit}>
+				{loading ? <p className="courier-setup-loading">Loading courier settings...</p> : !isEditingCouriers ? (
+					<div className="courier-selected-view">
+						<p className="courier-view-label">Selected partners</p>
+						{selectedCouriers.length ? (
+							<div className="courier-option-grid is-readonly">
+								{COURIERS.filter((courier) => selectedCouriers.includes(courier.key)).map((courier) => (
+									<div className="courier-option is-selected is-readonly" key={courier.key}>
+										<CourierLogoCell courier={courier.label} />
+										<span className="sr-only">{courier.label}</span>
+									</div>
+								))}
+							</div>
+						) : (
+							<p className="courier-setup-empty">No courier partners selected yet.</p>
+						)}
+						{selectedCouriers.includes('blue_dart') && blueDartPlan ? (
+							<p className="field-help">Blue Dart plan: {(BLUE_DART_PLANS.find((plan) => plan.key === blueDartPlan) || {}).label || blueDartPlan}</p>
+						) : null}
+						{error && <p className="courier-setup-error" role="alert">{error}</p>}
+						{message && <p className="courier-settings-success" role="status">{message}</p>}
+						<div className="courier-settings-actions">
+							<button type="button" onClick={startCourierEdit}>Edit couriers</button>
+						</div>
+					</div>
+				) : (
+					<form onSubmit={handleCourierSave}>
 						<fieldset className="courier-options">
-							<legend>Selected and available partners</legend>
+							<legend>Choose courier partners</legend>
 							<div className="courier-option-grid">
 								{COURIERS.map((courier) => (
-									<label className={`courier-option ${selectedCouriers.includes(courier.key) ? 'is-selected' : ''}`} key={courier.key}>
-										<input type="checkbox" checked={selectedCouriers.includes(courier.key)} onChange={() => toggleCourier(courier.key)} />
+									<label className={`courier-option ${draftCouriers.includes(courier.key) ? 'is-selected' : ''}`} key={courier.key}>
+										<input type="checkbox" checked={draftCouriers.includes(courier.key)} onChange={() => toggleCourier(courier.key)} />
 										<CourierLogoCell courier={courier.label} />
 										<span className="sr-only">{courier.label}</span>
 									</label>
@@ -305,14 +459,14 @@ function CourierSettings() {
 							</div>
 						</fieldset>
 
-						{selectedCouriers.includes('blue_dart') && (
+						{draftCouriers.includes('blue_dart') && (
 							<fieldset className="blue-dart-plans">
 								<legend>Blue Dart service plan</legend>
 								<p className="field-help">EscroSafe requires OTP-enabled plans for delivery verification.</p>
 								<div className="plan-list">
 									{BLUE_DART_PLANS.map((plan) => (
-										<label className={`plan-option ${blueDartPlan === plan.key ? 'is-selected' : ''} ${!plan.supported ? 'is-unavailable' : ''}`} key={plan.key}>
-											<input type="radio" name="blue-dart-plan-settings" checked={blueDartPlan === plan.key} onChange={() => { setBlueDartPlan(plan.key); setError(plan.supported ? '' : 'EscroSafe supports only OTP-enabled Blue Dart plans.') }} />
+										<label className={`plan-option ${draftBlueDartPlan === plan.key ? 'is-selected' : ''} ${!plan.supported ? 'is-unavailable' : ''}`} key={plan.key}>
+											<input type="radio" name="blue-dart-plan-settings" checked={draftBlueDartPlan === plan.key} onChange={() => { setDraftBlueDartPlan(plan.key); setError(plan.supported ? '' : 'EscroSafe supports only OTP-enabled Blue Dart plans.') }} />
 											<span><strong>{plan.label}</strong><small>{plan.description}</small></span>
 										</label>
 									))}
@@ -323,7 +477,8 @@ function CourierSettings() {
 						{error && <p className="courier-setup-error" role="alert">{error}</p>}
 						{message && <p className="courier-settings-success" role="status">{message}</p>}
 						<div className="courier-settings-actions">
-							<button type="submit" disabled={saving}>{saving ? 'Updating...' : 'Update'}</button>
+							<button type="button" onClick={cancelCourierEdit} disabled={saving}>Cancel</button>
+							<button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
 						</div>
 					</form>
 				)}
@@ -340,19 +495,28 @@ function CourierSettings() {
 				<form className="settings-kyc-form" onSubmit={submitKyc} autoComplete="off">
 					{kycProfile?.status === 'APPROVED' && !isEditingKyc ? (
 						<div className="settings-kyc-approved-summary">
-							<span className="settings-kyc-approved-icon" aria-hidden="true">
-								<svg viewBox="0 0 24 24"><path d="m7.4 12.3 3.1 3.1 6.4-6.8" /></svg>
-							</span>
-							<div className="settings-kyc-approved-copy">
-								<span>Omniware KYC</span>
-								<strong>Approved</strong>
-								<p>{kycProfile.provider_message || 'Your vendor and settlement details are verified.'}</p>
+							<div className="settings-kyc-approved-top">
+								<div className="settings-kyc-pa">
+									<span className="settings-kyc-pa-icon" aria-hidden="true">
+										<img src={omniwareLogo} alt="Omniware" />
+									</span>
+									<div className="settings-kyc-pa-copy">
+										<strong>Omniware</strong>
+										<span>Payment aggregator</span>
+									</div>
+								</div>
+								<span className="settings-kyc-approved-chip">Approved</span>
 							</div>
-							<div className="settings-kyc-approved-meta">
-								<div><span>Vendor code</span><strong>{kycProfile.vendor_code || 'Not available'}</strong></div>
-								<div><span>Settlement account</span><strong>{kycProfile.details?.account_number_masked || 'Verified'}</strong></div>
+							<dl className="settings-kyc-approved-info">
+								<div><dt>Vendor name</dt><dd>{kycProfile.details?.vendor_name || 'Not available'}</dd></div>
+								<div><dt>Vendor code</dt><dd>{kycProfile.vendor_code || 'Not available'}</dd></div>
+								<div><dt>Vendor PAN</dt><dd>{kycProfile.details?.vendor_pan_masked || 'Not available'}</dd></div>
+								<div><dt>Settlement account</dt><dd>{kycProfile.details?.account_number_masked || 'Verified'}</dd></div>
+								<div><dt>IFSC code</dt><dd>{kycProfile.details?.ifsc_code || 'Not available'}</dd></div>
+							</dl>
+							<div className="courier-settings-actions">
+								<button type="button" className="settings-kyc-edit-button" onClick={editApprovedKyc}>Edit details</button>
 							</div>
-							<button type="button" className="settings-kyc-edit-button" onClick={editApprovedKyc}>Edit details</button>
 						</div>
 					) : kycProfile?.status && kycProfile.status !== 'NOT_SUBMITTED' && !isEditingKyc ? (
 						<div className={`settings-kyc-status is-${kycProfile.status.toLowerCase()}`}>
@@ -366,7 +530,6 @@ function CourierSettings() {
 							{kycProfile.status === 'PENDING' && !kycProfile.mock ? <button type="button" onClick={() => updateKycStatus('refresh')} disabled={kycSaving}>Refresh status</button> : null}
 						</div>
 					) : null}
-					{isEditingKyc ? <div className="settings-kyc-edit-bar"><span>Changes require Omniware reapproval</span><button type="button" onClick={cancelKycEdit}>Cancel</button></div> : null}
 					{kycLoading ? <p className="courier-setup-loading">Loading Omniware KYC status...</p> : null}
 					{!kycLoading && kycProfile?.status !== 'PENDING' && (kycProfile?.status !== 'APPROVED' || isEditingKyc) ? (
 						<div className="settings-kyc-flow">
@@ -382,7 +545,7 @@ function CourierSettings() {
 									<label><span>Vendor PAN *</span><input type="text" required maxLength={10} value={kyc.vendor_pan} onChange={(event) => updateKyc('vendor_pan', event.target.value.toUpperCase())} placeholder="ABCDE1234F" disabled={!kycProfile?.can_submit && !isEditingKyc} /></label>
 									<label><span>Registered business address *</span><textarea required rows="2" value={kyc.vendor_contact_address} onChange={(event) => updateKyc('vendor_contact_address', event.target.value)} placeholder="Enter the complete registered business address" disabled={!kycProfile?.can_submit && !isEditingKyc} /></label>
 									{kycError ? <p className="courier-setup-error" role="alert">{kycError}</p> : null}
-									<div className="settings-kyc-actions"><p>{isEditingKyc ? 'Review these details carefully. Changes require Omniware reapproval.' : 'Complete all vendor details to unlock settlement account setup.'}</p><button type="button" onClick={continueKyc} disabled={!kycProfile?.can_submit && !isEditingKyc}>Continue</button></div>
+									<div className="settings-kyc-actions"><p>{isEditingKyc ? 'Review these details carefully. Changes require Omniware reapproval.' : 'Complete all vendor details to unlock settlement account setup.'}</p>{isEditingKyc ? <button type="button" className="settings-kyc-back" onClick={cancelKycEdit}>Cancel</button> : null}<button type="button" onClick={continueKyc} disabled={!kycProfile?.can_submit && !isEditingKyc}>Continue</button></div>
 								</div>
 							) : (
 								<div className="settings-kyc-fields" key="settlement-account">
@@ -420,11 +583,11 @@ function CourierSettings() {
 				<StorePlatformPicker value={storePlatform} onChange={chooseStorePlatform} />
 				{storePlatform === 'manual' ? (
 					<>
-						<p className="store-platform-lead">Copy this snippet and paste it on your website where the EscroSafe payment button should appear.</p>
 						<div className="settings-button-snippet-card">
+							<p className="settings-snippet-lead"><span aria-hidden="true">*</span> Copy this snippet and paste it on your website where the EscroSafe payment button should appear.</p>
 							<div className="settings-snippet-preview">
 								<span>Button preview</span>
-								<div className="settings-pay-button-preview" style={{ '--sp-bg': activeTheme.bg, '--sp-border': activeTheme.border }}>
+								<div className="settings-pay-button-preview" style={{ '--sp-bg': activeTheme.bg, '--sp-border': activeTheme.border, width: 'min(100%, 320px)' }}>
 									<span>Pay with</span>
 									<img src={SECUREPAY_BUTTON_LOGO_URL} alt="EscroSafe" />
 								</div>
@@ -460,7 +623,7 @@ function CourierSettings() {
 							<div className="settings-integration-test-head">
 								<div><span>Safe test mode</span><h4 id="custom-site-test-title">Test your custom-built website</h4><p>Use the integration snippet shown above to verify your button without creating an order or moving money.</p></div>
 							</div>
-							<div className="settings-integration-test-guide-title"><span>How to test your integration</span><small>The EscroSafe demo page automatically changes the snippet to safe test mode.</small></div>
+							<div className="settings-integration-test-guide-title"><span>How to test your integration</span></div>
 							<div className="settings-integration-test-steps">
 								<div><span>1</span><strong>Copy the snippet above</strong><p>Use the same integration snippet shown with your button preview. A second test snippet is not required.</p></div>
 								<div><span>2</span><strong>Open your test page</strong><p>Paste it into the demo merchant page or your private checkout page, then enter that page URL below.</p></div>
@@ -507,6 +670,83 @@ function CourierSettings() {
 					</div>
 				</div>
 			</div>
+
+				<div className="settings-section-card settings-info-section settings-policy-section">
+			<div className="settings-section-head">
+				<div>
+					<span>05</span>
+					<h3>Return &amp; refund policies</h3>
+					<p>Saved when you first opened the dashboard. They are stored on your account and you can update them any time.</p>
+				</div>
+			</div>
+			{policyLoading ? <p className="courier-setup-loading">Loading policies...</p> : isEditingPolicy ? (
+				<form className="settings-policy-form" onSubmit={savePolicy}>
+					<label className="settings-policy-field">
+						<span>Return policy *</span>
+						<textarea rows={5} maxLength={5000} value={returnDraft} onChange={(event) => { setReturnDraft(event.target.value); setPolicyError('') }} placeholder="e.g. Unused items in original packaging can be returned within 7 days of delivery..." disabled={policySaving} />
+					</label>
+					<label className="settings-policy-field">
+						<span>Refund policy *</span>
+						<textarea rows={5} maxLength={5000} value={refundDraft} onChange={(event) => { setRefundDraft(event.target.value); setPolicyError('') }} placeholder="e.g. Approved refunds are issued within 5 working days..." disabled={policySaving} />
+					</label>
+					<div className="settings-policy-field">
+						<span>Refund methods you offer</span>
+						<div className="policy-method-row">
+							<input type="text" maxLength={80} value={methodDraft} onChange={(event) => { setMethodDraft(event.target.value); setPolicyError('') }} placeholder="e.g. store credit, cashback, bank transfer" disabled={policySaving} />
+							<button type="button" className="issue-btn" onClick={addPolicyMethod} disabled={policySaving || !methodDraft.trim()}>Add</button>
+						</div>
+						{refundMethods.length > 0 ? (
+							<ul className="policy-method-list">
+								{refundMethods.map((method) => (
+									<li key={method}>
+										<span>{method}</span>
+										<button type="button" aria-label={`Remove ${method}`} onClick={() => removePolicyMethod(method)} disabled={policySaving}>×</button>
+									</li>
+								))}
+							</ul>
+						) : null}
+					</div>
+					<label className="settings-policy-field">
+						<span>Situation-wise refund details</span>
+						<textarea rows={4} maxLength={5000} value={detailsDraft} onChange={(event) => { setDetailsDraft(event.target.value); setPolicyError('') }} placeholder="e.g. Damaged item: full refund to source. Changed mind: store credit only..." disabled={policySaving} />
+					</label>
+					{policyError ? <p className="courier-setup-error" role="alert">{policyError}</p> : null}
+					<div className="courier-settings-actions settings-policy-actions">
+						<button type="button" onClick={() => setIsEditingPolicy(false)} disabled={policySaving}>Cancel</button>
+						<button type="submit" disabled={policySaving || !returnDraft.trim() || !refundDraft.trim()}>{policySaving ? 'Saving...' : 'Save policies'}</button>
+					</div>
+				</form>
+			) : (
+				<div className="settings-policy-view">
+					<div className="settings-policy-block">
+						<span>Return policy</span>
+						{returnPolicy ? <p className="settings-policy-text">{returnPolicy}</p> : <p className="settings-policy-empty">No return policy saved yet.</p>}
+					</div>
+					<div className="settings-policy-block">
+						<span>Refund policy</span>
+						{refundPolicy ? <p className="settings-policy-text">{refundPolicy}</p> : <p className="settings-policy-empty">No refund policy saved yet.</p>}
+					</div>
+					<div className="settings-policy-block">
+						<span>Refund methods offered</span>
+						{refundMethods.length > 0 ? (
+							<ul className="settings-method-list">
+								{refundMethods.map((method) => <li key={method}>{method}</li>)}
+							</ul>
+						) : <p className="settings-policy-empty">No refund methods listed.</p>}
+					</div>
+					<div className="settings-policy-block">
+						<span>Situation-wise refund details</span>
+						{refundDetails ? <p className="settings-policy-text">{refundDetails}</p> : <p className="settings-policy-empty">No situation-wise details saved yet.</p>}
+					</div>
+					{policyError ? <p className="courier-setup-error" role="alert">{policyError}</p> : null}
+					{policyMessage ? <p className="courier-settings-success" role="status">{policyMessage}</p> : null}
+					<div className="courier-settings-actions settings-policy-actions">
+						<button type="button" onClick={startPolicyEdit}>{returnPolicy || refundPolicy ? 'Edit policies' : 'Add policies'}</button>
+					</div>
+				</div>
+			)}
+		</div>
+
 		</section>
 	)
 }

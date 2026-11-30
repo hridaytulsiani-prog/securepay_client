@@ -12,6 +12,7 @@ import UploadLabel from './pages/UploadLabel'
 import CourierSettings from './pages/CourierSettings'
 import Support from './pages/Support'
 import CustomerIssues from './pages/CustomerIssues'
+import Notifications from './pages/Notifications'
 import CreateOrder from './pages/CreateOrder'
 import Cart from './pages/Cart'
 import LandingPage from './pages/LandingPage'
@@ -20,6 +21,7 @@ import ReportIssue from './pages/ReportIssue'
 import CheckoutRoute from './pages/CheckoutRoute'
 import Documentation from './pages/Documentation'
 import Terms from './pages/Terms'
+import CustomerTerms from './pages/CustomerTerms'
 import PaymentResult from './pages/PaymentResult'
 import { checkMerchantSession } from './api/auth'
 import { AUTH_IDLE_TIMEOUT_MS, clearAuthSession, isAuthenticated, refreshAuthSessionCookie } from './utils/storage'
@@ -140,6 +142,7 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/terms" element={<Terms />} />
+      <Route path="/customer-terms" element={<CustomerTerms />} />
       <Route path="/enquiry" element={<Enquiry />} />
       <Route path="/customer" element={<CustomerTrust />} />
       <Route path="/report-issue" element={<ReportIssue />} />
@@ -158,6 +161,7 @@ function App() {
         <Route path="/settings" element={<CourierSettings />} />
         <Route path="/support" element={<Support />} />
         <Route path="/customer-issues" element={<CustomerIssues />} />
+        <Route path="/notifications" element={<Notifications />} />
       </Route>
 
       <Route

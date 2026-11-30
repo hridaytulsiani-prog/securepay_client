@@ -17,7 +17,7 @@ function getCookie(name) {
 
 export async function uploadLabelPdf({ file, orderId }) {
 	// NOTE: no /labels/upload route exists on the backend (the actual label
-	// validator is mounted at /tracking/pdf/upload — see uploadTrackingPdf
+	// validator is mounted at /tracking/pdf/upload ??? see uploadTrackingPdf
 	// below). This call will 404 as written; looks unused/dead.
 	const formData = new FormData()
 	const headers = buildAuthHeaders()
@@ -37,9 +37,9 @@ export async function uploadLabelPdf({ file, orderId }) {
 }
 
 // Uploads a shipping-label PDF to the forgery-risk validator
-// (tracking.api.v1.validate.PDFValidator) — see that file for the full
+// (tracking.api.v1.validate.PDFValidator) ??? see that file for the full
 // scoring pipeline this response's risk_analysis comes from.
-export async function uploadTrackingPdf({ file, secureupiOrderId }) {
+export async function uploadTrackingPdf({ file, secureupiOrderId, updateRecordId }) {
 	const formData = new FormData()
 	const csrfToken = getCookie('csrftoken')
 	const headers = {
@@ -53,6 +53,9 @@ export async function uploadTrackingPdf({ file, secureupiOrderId }) {
 	formData.append('file', file)
 	if (secureupiOrderId) {
 		formData.append('secureupi_order_id', secureupiOrderId)
+	}
+	if (updateRecordId) {
+		formData.append('update_record_id', updateRecordId)
 	}
 
 	const response = await fetch(`${API_BASE_URL}/tracking/pdf/upload`, {
