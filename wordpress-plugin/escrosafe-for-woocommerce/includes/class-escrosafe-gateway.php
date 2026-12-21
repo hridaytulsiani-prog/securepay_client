@@ -6,9 +6,8 @@
  * checkout session (POST /payments/v1/checkout-sessions/) -> the customer is redirected to
  * the returned checkout_url. The Merchant Key and API URL come from Settings -> EscroSafe.
  *
- * Phase 1 limitation: the EscroSafe backend does not yet call back into the store, so the
- * order is left "On hold" with the session ID saved in an order note and in order meta.
- * Mark it Processing from the store once the payment shows as paid in the EscroSafe dashboard.
+ * The order waits as "On hold". After paying, the customer returns to "Order received" and
+ * EscroSafe_Payment_Check moves the order to Processing once EscroSafe confirms the payment.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -106,7 +105,8 @@ class WC_Gateway_EscroSafe extends WC_Payment_Gateway {
 				'url'   => wc_get_checkout_url(),
 			),
 			'source_origin' => home_url(),
-			'source_url'    => wc_get_checkout_url(),
+			// Where EscroSafe sends the customer back after paying.
+			'source_url'    => $order->get_checkout_order_received_url(),
 		);
 
 		$response = wp_remote_post(
@@ -138,6 +138,7 @@ class WC_Gateway_EscroSafe extends WC_Payment_Gateway {
 		$order->update_meta_data( '_escrosafe_checkout_url', esc_url_raw( $body['checkout_url'] ) );
 		$order->update_status( 'on-hold', 'Awaiting EscroSafe payment. Session: ' . sanitize_text_field( $body['session_id'] ?? '' ) . '. ' );
 		$order->save();
+		EscroSafe_Payment_Check::schedule( $order_id );
 
 		WC()->cart->empty_cart();
 

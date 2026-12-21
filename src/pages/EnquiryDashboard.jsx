@@ -2,6 +2,7 @@
 // layout/columns were the visual reference the securepay-admin app's
 // EnquiriesPage was built to match, before it added notes/resolution and
 // pulled in every merchant's enquiries instead of just one.
+import ErrorToast from '../components/ErrorToast'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fetchEnquiries } from '../api/enquiryList'
@@ -371,7 +372,7 @@ function EnquiryDashboard() {
 					</div>
 				</div>
 
-				{error ? <p className="message error">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
 
 				<div className="shipments-scroll">
 					<table className="shipments-table" aria-label="Enquiries table">

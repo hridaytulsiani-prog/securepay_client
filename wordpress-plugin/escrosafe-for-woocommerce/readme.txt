@@ -2,7 +2,7 @@
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Add "Pay with EscroSafe" to your WooCommerce checkout, or place an EscroSafe button on any WordPress page.
@@ -21,7 +21,7 @@ Add "Pay with EscroSafe" to your WooCommerce checkout, or place an EscroSafe but
 
 == Notes ==
 
-Version 1.0.0 starts the payment and redirects the customer to EscroSafe. WooCommerce orders are set to "On hold" with the EscroSafe session ID in an order note. Automatic "paid" updates need a store callback from EscroSafe, which is planned for a later version.
+The order is set to "On hold" and the customer is sent to EscroSafe. After paying, they return to "Order received", and the plugin moves the order to "Processing" once EscroSafe confirms the payment. If they never return, it checks again on a schedule for about 78 minutes.
 
 == Changelog ==
 

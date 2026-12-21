@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6faf8"/><stop offset="1" stop-color="#e9f3ef"/></linearGradient>
+<linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bb18c"/><stop offset="1" stop-color="#17795f"/></linearGradient>
+<linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a5a52"/><stop offset="1" stop-color="#132f2b"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d27a"/><stop offset="1" stop-color="#dc9f2e"/></linearGradient>
+<linearGradient id="box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a066"/><stop offset="1" stop-color="#bd8048"/></linearGradient>
+<filter id="s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#173d38" flood-opacity=".16"/></filter>
+</defs>
+<rect width="240" height="150" rx="12" fill="url(#bg)"/>
+<g filter="url(#s)"><path d="M118 22l66 30H52z" fill="url(#dark)"/><rect x="56" y="52" width="124" height="9" rx="2" fill="#2a5a52"/><rect x="66" y="64" width="13" height="46" rx="2" fill="url(#green)"/><rect x="94" y="64" width="13" height="46" rx="2" fill="url(#green)"/><rect x="129" y="64" width="13" height="46" rx="2" fill="url(#green)"/><rect x="157" y="64" width="13" height="46" rx="2" fill="url(#green)"/><rect x="52" y="112" width="132" height="10" rx="3" fill="url(#dark)"/><rect x="44" y="123" width="148" height="9" rx="3" fill="#2a5a52"/></g><circle cx="118" cy="41" r="6" fill="#f7d27a"/><g filter="url(#s)"><circle cx="42" cy="38" r="18" fill="url(#gold)"/></g><circle cx="42" cy="38" r="14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/><text x="42" y="44.48" text-anchor="middle" font-size="18" font-weight="700" fill="#6d4a0c">&#8377;</text><g filter="url(#s)"><circle cx="28" cy="82" r="12" fill="url(#gold)"/></g><circle cx="28" cy="82" r="8" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/><text x="28" y="86.32" text-anchor="middle" font-size="12" font-weight="700" fill="#6d4a0c">&#8377;</text><g filter="url(#s)"><circle cx="192" cy="108" r="21" fill="url(#green)" stroke="#fff" stroke-width="3"/></g><path d="M182.55 108l6.72 6.72 12.18-12.6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

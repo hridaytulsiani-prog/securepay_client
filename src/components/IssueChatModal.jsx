@@ -1,6 +1,7 @@
 // Pop-up with the conversation between the merchant and the EscroSafe team about one issue, laid out like WhatsApp:
 // the merchant's own messages on the right (with a merchant avatar), EscroSafe's replies on the left (with the
 // EscroSafe lock icon). Days are separated by a small date pill. The merchant can keep writing.
+import ErrorToast from './ErrorToast'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getIssue, sendIssueMessage } from '../api/issues'
 
@@ -178,7 +179,7 @@ function IssueChatModal({ issue, onClose, onChanged }) {
 				</div>
 
 				{issueStatus.status === 'resolved' ? <p className="issue-chat-note is-resolved">This issue is marked resolved. Send a message to reopen it.</p> : null}
-				{error ? <p className="issue-error" role="alert">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
 
 				<form className="issue-chat-form" onSubmit={handleSend}>
 					<textarea

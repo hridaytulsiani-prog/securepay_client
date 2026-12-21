@@ -2,6 +2,7 @@
 // ShipmentPdfUploader instead), and calls uploadLabelPdf(), which hits a
 // route that doesn't exist on the backend (see api/labels.js). Looks like
 // dead/superseded code.
+import ErrorToast from './ErrorToast'
 import { useState } from 'react'
 import { uploadLabelPdf } from '../api/labels'
 
@@ -72,7 +73,7 @@ function PdfUploadForm() {
 			/>
 			{file ? <p className="file-meta">Selected: {file.name}</p> : null}
 
-			{error ? <p className="message error">{error}</p> : null}
+			<ErrorToast message={error} onClose={() => setError('')} />
 			{success ? <p className="message success">{success}</p> : null}
 
 			<button type="submit" disabled={isSubmitting}>

@@ -1,3 +1,4 @@
+import ErrorToast from './ErrorToast'
 import { useState } from 'react'
 import { saveMerchantPolicy } from '../api/merchant'
 
@@ -137,7 +138,7 @@ function RefundPolicyModal({ initialPolicy = {}, onSaved }) {
 					/>
 					<small>{MAX_POLICY_LENGTH - refundDetails.length} characters left</small>
 				</label>
-				{error ? <p className="policy-gate-error" role="alert">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
 				<div className="policy-gate-actions">
 					<button type="submit" className="issue-btn" disabled={saving || !returnPolicy.trim() || !refundPolicy.trim()}>
 						{saving ? 'Saving...' : 'Save and continue'}

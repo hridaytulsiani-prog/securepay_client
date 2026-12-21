@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { STORE_PLATFORMS, WORDPRESS_PLUGIN_ZIP_URL } from '../constants/storePlatforms'
 import wordpressMark from '../assets/platforms/wordpress-mark.png'
 import wooMark from '../assets/platforms/woo-primary.png'
+import shopifyMark from '../assets/platforms/shopify-mark.svg'
 
-// Three-way choice: custom-built site / WordPress / WooCommerce.
+// Four-way choice: custom-built site / WordPress / WooCommerce / Shopify.
+const PLATFORM_MARKS = { wordpress: wordpressMark, woocommerce: wooMark, shopify: shopifyMark }
 export function StorePlatformPicker({ value, onChange }) {
 	return (
 		<div className="store-platform-picker" role="radiogroup" aria-label="How is your website built?">
@@ -20,7 +22,7 @@ export function StorePlatformPicker({ value, onChange }) {
 						{platform.key === 'manual' ? (
 							<svg viewBox="0 0 24 24"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5M14 4l-4 16" /></svg>
 						) : (
-							<img src={platform.key === 'wordpress' ? wordpressMark : wooMark} alt="" />
+							<img src={PLATFORM_MARKS[platform.key]} alt="" />
 						)}
 					</span>
 					<span className="store-platform-option-copy">
@@ -38,6 +40,7 @@ export function StorePlatformPicker({ value, onChange }) {
 
 function CopyRow({ label, value, secret }) {
 	const [copied, setCopied] = useState(false)
+	const [show, setShow] = useState(false)
 
 	async function copy() {
 		try {
@@ -49,11 +52,20 @@ function CopyRow({ label, value, secret }) {
 		}
 	}
 
+	const display = secret && value && !show ? `${value.slice(0, 8)}${'•'.repeat(10)}` : value || 'Not available yet'
+
 	return (
 		<div className="store-copy-row">
 			<span>{label}</span>
-			<code>{secret && value ? `${value.slice(0, 8)}${'•'.repeat(10)}` : value || 'Not available yet'}</code>
-			<button type="button" onClick={copy} disabled={!value}>{copied ? 'Copied' : 'Copy'}</button>
+			<code>{display}</code>
+			<span className="store-copy-actions">
+				{secret && value && (
+					<button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide full key' : 'Show full key'} title={show ? 'Hide full key' : 'Show full key'}>
+						{show ? 'Hide' : 'Show'}
+					</button>
+				)}
+				<button type="button" onClick={copy} disabled={!value}>{copied ? 'Copied' : 'Copy'}</button>
+			</span>
 		</div>
 	)
 }
@@ -71,6 +83,13 @@ const STEPS = {
 		'In WordPress admin, go to Plugins → Add New → Upload Plugin, choose the zip, then Install and Activate.',
 		'Open Settings → EscroSafe and paste the values shown here, then Save.',
 		'Edit the page or post where you want the button, and paste the Shortcode shown here.',
+	],
+	shopify: [
+		'In Shopify admin, go to Settings → Payments → Manual payment methods → Create custom payment method, name it "Pay with EscroSafe", then Activate it.',
+		'Add the Pay button link shown here to the Thank You page (Additional scripts on older stores, or a Thank you page block or the order email on new stores).',
+		'Add the Customer Events pixel (Settings → Customer events, trigger checkout_completed) so each order number reaches EscroSafe.',
+		'Add the orders/create webhook (Settings → Notifications → Webhooks, format JSON) with the webhook URL shown here.',
+		'Place a test order with Pay with EscroSafe and click through to the EscroSafe checkout.',
 	],
 }
 
@@ -113,6 +132,48 @@ export function WordPressPluginPanel({ platform, merchantKey, apiUrl, scriptUrl,
 					The customer is taken to EscroSafe to pay. The order is set to On hold until you confirm the payment in your EscroSafe dashboard. Automatic "paid" updates will follow in a later plugin version.
 				</p>
 			)}
+		</div>
+	)
+}
+
+// Shopify instructions + the values the merchant pastes into Shopify admin.
+// No plugin to install: Shopify connects as a manual payment method.
+export function ShopifyPanel({ merchantKey, apiUrl, theme, logoUrl }) {
+	const host = (apiUrl || '').replace(/\/$/, '')
+	const key = merchantKey || 'PASTE_MERCHANT_KEY_HERE'
+	const buttonLink = `${host}/payments/v1/shopify-start/?merchant_key=${key}&order_id={{ order.name | url_encode }}&amount={{ order.total_price | money_without_currency | remove: ',' | strip }}&currency={{ order.currency }}`
+	const pixelEndpoint = `${host}/payments/v1/shopify-pixel-collect/`
+	const webhookUrl = `${host}/payments/v1/shopify-order-webhook/`
+
+	return (
+		<div className="store-plugin-panel">
+			<div className="store-plugin-head">
+				<div>
+					<strong>EscroSafe for Shopify</strong>
+					<p>Adds Pay with EscroSafe as a manual payment method. No app to install.</p>
+				</div>
+			</div>
+
+			<ol className="store-plugin-steps">
+				{STEPS.shopify.map((step) => <li key={step}>{step}</li>)}
+			</ol>
+
+			<p className="store-platform-lead">This is how the button will look on your Thank You page.</p>
+			<div className="settings-pay-button-preview" style={{ '--sp-bg': theme?.bg, '--sp-border': theme?.border, justifySelf: 'start', width: 'min(100%, 320px)' }}>
+				<span>Pay with</span>
+				<img src={logoUrl} alt="EscroSafe" />
+			</div>
+
+			<div className="store-copy-list">
+				<CopyRow label="Merchant Key" value={merchantKey} secret />
+				<CopyRow label="Pay button link" value={buttonLink} />
+				<CopyRow label="Pixel endpoint" value={pixelEndpoint} />
+				<CopyRow label="Webhook URL" value={webhookUrl} />
+			</div>
+
+			<p className="store-plugin-note">
+				The button only shows for orders placed with the Pay with EscroSafe method. On new Shopify stores the Additional scripts box is gone, so put the button link in the order confirmation email instead.
+			</p>
 		</div>
 	)
 }

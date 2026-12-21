@@ -1,6 +1,7 @@
 // Pop-up used on the Dashboard (orders ticked in the table) and on the Support page (orders ticked from the
 // merchant's own list) to raise an issue with EscroSafe about one or more orders. The admin reads it in the admin
 // app under "Merchant issues" and answers on the Support page.
+import ErrorToast from './ErrorToast'
 import { useEffect, useMemo, useState } from 'react'
 import { createIssue, getMyOrders } from '../api/issues'
 import { ISSUE_TYPES } from '../utils/issueTypes'
@@ -193,7 +194,7 @@ function RaiseIssueModal({ initialOrders = [], initialIssueType = '', initialDes
 					/>
 				</label>
 
-				{status.state === 'error' ? <p className="issue-error" role="alert">{status.text}</p> : null}
+				<ErrorToast message={status.state === 'error' ? status.text : ''} onClose={() => setStatus((current) => ({ ...current, state: 'idle', text: '' }))} />
 
 				<div className="issue-modal-actions">
 					<button type="button" className="issue-btn" onClick={onClose}>Cancel</button>

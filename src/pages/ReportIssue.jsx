@@ -1,3 +1,4 @@
+import ErrorToast from '../components/ErrorToast'
 import { useEffect, useMemo, useState } from 'react'
 import { API_BASE_URL } from '../api/client'
 import './ReportIssue.css'
@@ -220,7 +221,7 @@ function ReportIssueForm() {
         </label>
         {/* Hidden from real visitors; bots fill it in and are ignored. */}
         <input className="ri-trap" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={update('website')} />
-        {status.state === 'error' ? <p className="ri-error" role="alert">{status.text}</p> : null}
+        <ErrorToast message={status.state === 'error' ? status.text : ''} onClose={() => setStatus((current) => ({ ...current, state: 'idle', text: '' }))} />
         <button type="submit" className="ri-button" disabled={status.state === 'sending'}>
           {status.state === 'sending' ? 'Sending...' : 'Submit report'}
         </button>

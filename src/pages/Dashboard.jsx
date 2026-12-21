@@ -1,7 +1,9 @@
 // Merchant's own shipments/orders dashboard — the counterpart to
 // securepay-admin's OrdersPage, but scoped to the logged-in merchant only
 // (backed by payments.api.v1.generate_order.ShipmentListView).
+import ErrorToast from '../components/ErrorToast'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { API_BASE_URL, buildAuthHeaders } from '../api/client'
 import { getCourierPreferences } from '../api/merchant'
 import { refreshAuthSessionCookie } from '../utils/storage'
@@ -105,6 +107,15 @@ function getDeliveryStatusClass(status) {
 	return 'status-badge status-pending'
 }
 
+// Order report link for one dashboard row: the report page resolves the order
+// from the shipments search, so the AWB rides along only to disambiguate.
+function orderReportLink(shipment, awbOverride = '') {
+	const orderId = String(shipment.orderId || '').trim()
+	if (!orderId) return null
+	const awb = String(awbOverride || shipment.awb || '').trim()
+	return `/orders/${encodeURIComponent(orderId)}${awb ? `?awb=${encodeURIComponent(awb)}` : ''}`
+}
+
 function getDateOnly(value) {
 	if (!value) {
 		return ''
@@ -160,6 +171,14 @@ function normalizeShipment(record) {
 		''
 	const paymentStatus = record.order_status || record.payment_status || record.order?.order_status || ''
 	const paymentState = record.payment_state || record.order?.payment_state || ''
+	const paidHeld = ['FUNDS_HELD', 'PAYMENT_CAPTURED'].indexOf(String(paymentState || "").toUpperCase()) !== -1;
+	const hasShipment = Boolean(awb || courier);
+	let effectiveDeliveryStatus = deliveryStatus;
+	if (!effectiveDeliveryStatus && paidHeld) effectiveDeliveryStatus = 'Waiting delivery';
+	// A shipment exists but the courier has not reported a scan yet: show the
+	// parcel as moving instead of echoing the payment state. Real courier
+	// statuses (in transit, out for delivery, delivered) always take precedence.
+	if (effectiveDeliveryStatus && effectiveDeliveryStatus.toUpperCase() === 'PAID' && hasShipment) effectiveDeliveryStatus = 'In transit';
 	const amount = record.order_amount || record.amount || record.order?.order_amount || ''
 	const orderDate =
 		record.order_date ||
@@ -188,6 +207,29 @@ function normalizeShipment(record) {
 				.join('\n')
 		: ''
 
+	const returnShipment = record.return_shipment || null
+	const returnAwb = (returnShipment && returnShipment.awb) || ''
+	const returnCourier = (returnShipment && returnShipment.courier) || ''
+	const returnStatus = (returnShipment && returnShipment.status) || ''
+	const returnPickupDate = (returnShipment && returnShipment.pickup_date) || ''
+	const returnDeliveredAt = (returnShipment && returnShipment.delivered_at) || ''
+
+	const settlementStatus = record.settlement_record__status || record.settlement?.status || '';
+	const settlementRef = record.settlement_record__bank_reference || record.settlement?.bank_reference || '';
+	const settlementAmount = record.settlement_record__net_amount ?? record.settlement?.net_amount ?? '';
+	const settlementEligible = record.settlement_record__eligible_at || record.settlement?.eligible_at || '';
+	const settlementText = !settlementStatus
+		? ''
+		: settlementStatus === 'SETTLED'
+			? `Settled${settlementAmount !== '' && settlementAmount !== null ? ` · ₹${settlementAmount}` : ''}${settlementRef ? ` · ref ${settlementRef}` : ''}`
+			: settlementStatus === 'PROCESSING'
+				? 'Split sent · settling next working day'
+				: settlementStatus === 'PENDING' && settlementEligible
+					? `Split due ${formatOrderDate(settlementEligible)}`
+					: settlementStatus === 'PENDING'
+						? 'Waiting delivery'
+						: settlementStatus.charAt(0) + settlementStatus.slice(1).toLowerCase();
+
 	return {
 		awb,
 		orderId,
@@ -199,11 +241,24 @@ function normalizeShipment(record) {
 		amount,
 		orderDate,
 		courier,
-		deliveryStatus,
+		deliveryStatus: effectiveDeliveryStatus,
+		returnAwb,
+		returnCourier,
+		returnStatus,
+		returnPickupDate,
+		returnDeliveredAt,
 		customerName,
 		customerPhone,
 		histText,
+		settlementText,
 	}
+}
+
+// An order needs action when its shipment is still missing entirely: no
+// AWB and no courier means no shipping-label PDF has been attached yet.
+// That is what the dashboard's "Action required" tab lists.
+function isMissingShipment(shipment) {
+	return !String(shipment.awb || '').trim() && !String(shipment.courier || '').trim()
 }
 
 function Dashboard() {
@@ -216,6 +271,8 @@ function Dashboard() {
 	const [deliveryStatusFilter, setDeliveryStatusFilter] = useState('')
 	const [pageSize, setPageSize] = useState('25')
 	const [currentPage, setCurrentPage] = useState(1)
+	const [orderTab, setOrderTab] = useState('all')
+	const [returnShipments, setReturnShipments] = useState([])
 	const [isLoading, setIsLoading] = useState(true)
 	const [error, setError] = useState('')
 	const [dashboardToast, setDashboardToast] = useState(null)
@@ -223,6 +280,8 @@ function Dashboard() {
 	// Orders ticked in the table (by the Order ID shown in the table) to raise an issue about with EscroSafe.
 	const [selectedOrderIds, setSelectedOrderIds] = useState([])
 	const [isIssueOpen, setIsIssueOpen] = useState(false)
+	// Order id currently being deleted (disables its Delete button).
+	const [deletingOrderId, setDeletingOrderId] = useState('')
 
 	const fetchJson = useCallback(async (pathWithQuery) => {
 		const response = await fetch(`${API_BASE_URL}${pathWithQuery}`, {
@@ -266,6 +325,9 @@ function Dashboard() {
 		if (query.trim()) {
 			params.set('q', query.trim())
 		}
+		if (orderTab === 'returned') {
+			params.set('returned_only', '1')
+		}
 
 		const queryString = params.toString()
 
@@ -285,7 +347,7 @@ function Dashboard() {
 		}
 
 		throw new Error('No shipments endpoint found / error')
-	}, [fetchJson, query])
+	}, [fetchJson, query, orderTab])
 
 	const loadShipments = useCallback(async () => {
 		setIsLoading(true)
@@ -301,6 +363,33 @@ function Dashboard() {
 			setIsLoading(false)
 		}
 	}, [fetchShipmentRows])
+
+	const deleteOrder = useCallback(
+		async (shipment) => {
+			const orderId = shipment.orderId
+			if (!orderId) return
+			if (!window.confirm(`Delete order ${orderId} permanently? Its payment records will be removed too. This cannot be undone.`)) return
+			setDeletingOrderId(orderId)
+			try {
+				const response = await fetch(`${API_BASE_URL}/payments/v1/orders/${encodeURIComponent(orderId)}/delete/`, {
+					method: 'POST',
+					headers: buildAuthHeaders(),
+					credentials: 'same-origin',
+				})
+				const data = await response.json().catch(() => ({}))
+				if (!response.ok) throw new Error(data.error || 'Could not delete the order.')
+				refreshAuthSessionCookie()
+				setSelectedOrderIds((current) => current.filter((id) => id !== orderId))
+				setShipments((current) => current.filter((row) => normalizeShipment(row).orderId !== orderId))
+				showDashboardToast(`Order ${orderId} deleted.`, 'success')
+			} catch (requestError) {
+				showDashboardToast(requestError.message || 'Could not delete the order.', 'error')
+			} finally {
+				setDeletingOrderId('')
+			}
+		},
+		[showDashboardToast],
+	)
 
 	const trackShipmentStatus = useCallback(
 		async (shipment) => {
@@ -346,6 +435,50 @@ function Dashboard() {
 		[fetchShipmentRows, showDashboardToast],
 	)
 
+	const trackReturnStatus = useCallback(
+		async (shipment) => {
+			const rowKey = shipment.returnAwb || shipment.orderId
+			if (!rowKey) {
+				return
+			}
+
+			setTrackingKey(rowKey)
+			setError('')
+
+			try {
+				const rows = await fetchShipmentRows()
+				const latestRows = rows.map((row) => normalizeShipment(row))
+				const latest = latestRows.find((row) => {
+					return (
+						(shipment.returnAwb && row.returnAwb === shipment.returnAwb) ||
+						(shipment.orderId && row.orderId === shipment.orderId)
+					)
+				})
+
+				setShipments(rows)
+
+				if (!latest) {
+					showDashboardToast('We could not find the latest return tracking details for this order right now. Please try again shortly.', 'warning')
+					return
+				}
+
+				const previousStatus = formatStatusText(shipment.returnStatus)
+				const latestStatus = formatStatusText(latest.returnStatus)
+				if (previousStatus === latestStatus) {
+					showDashboardToast(`No new courier update yet. This return is currently marked ${latestStatus}. Please check again after some time.`, 'warning')
+					return
+				}
+
+				showDashboardToast(`Return tracking refreshed. Status changed from ${previousStatus} to ${latestStatus}.`, 'success')
+			} catch (requestError) {
+				showDashboardToast('Tracking refresh is temporarily unavailable. Please try again in a few minutes.', 'warning')
+			} finally {
+				setTrackingKey('')
+			}
+		},
+		[fetchShipmentRows, showDashboardToast],
+	)
+
 	useEffect(() => {
 		const timerId = window.setTimeout(() => {
 			void loadShipments()
@@ -377,31 +510,129 @@ function Dashboard() {
 			})
 	}, [])
 
+	// Return-linked orders (accepted wrong-item / damaged returns) — fetched
+	// once so the All orders table can mark each row's Order Type and the
+	// Action required tab can also catch return labels that were never
+	// uploaded, not just missing forward shipments.
+	useEffect(() => {
+		let active = true
+		const params = new URLSearchParams({ limit: String(DASHBOARD_FETCH_LIMIT) })
+		if (query.trim()) {
+			params.set('q', query.trim())
+		}
+		params.set('returned_only', '1')
+
+		const loadReturnShipments = async () => {
+			for (const path of SHIPMENT_LIST_PATHS) {
+				try {
+					const result = await fetchJson(`${path}?${params.toString()}`)
+					if (result.ok) {
+						if (active) {
+							const payload = result.data
+							setReturnShipments(Array.isArray(payload) ? payload : payload.results || payload.shipments || [])
+						}
+						return
+					}
+				} catch {
+					// Try the next candidate path.
+				}
+			}
+			if (active) {
+				setReturnShipments([])
+			}
+		}
+
+		void loadReturnShipments()
+		return () => {
+			active = false
+		}
+	}, [fetchJson, query])
+
 	const normalizedRows = useMemo(() => shipments.map((item) => normalizeShipment(item)), [shipments])
-	const filteredRows = useMemo(() => {
+	const rowMatchesFilters = useCallback((shipment) => {
 		const selectedCourier = normalizeCourierName(courierFilter)
+		const shipmentDate = getDateOnly(shipment.orderDate)
+		const inDateRange =
+			(!dateFrom || (shipmentDate && shipmentDate >= dateFrom)) &&
+			(!dateTo || (shipmentDate && shipmentDate <= dateTo))
+		const hasCourier = !selectedCourier || normalizeCourierName(shipment.courier) === selectedCourier
 
-		return normalizedRows
+		return inDateRange && hasCourier && matchesDeliveryStatus(shipment.deliveryStatus, deliveryStatusFilter)
+	}, [courierFilter, dateFrom, dateTo, deliveryStatusFilter])
+
+	const filteredRows = useMemo(() => (
+		normalizedRows
 			.map((shipment, sourceIndex) => ({ ...shipment, sourceIndex }))
-			.filter((shipment) => {
-				const shipmentDate = getDateOnly(shipment.orderDate)
-				const inDateRange =
-					(!dateFrom || (shipmentDate && shipmentDate >= dateFrom)) &&
-					(!dateTo || (shipmentDate && shipmentDate <= dateTo))
-				const hasCourier = !selectedCourier || normalizeCourierName(shipment.courier) === selectedCourier
+			.filter((shipment) => rowMatchesFilters(shipment))
+	), [normalizedRows, rowMatchesFilters])
 
-				return inDateRange && hasCourier && matchesDeliveryStatus(shipment.deliveryStatus, deliveryStatusFilter)
+	const normalizedReturnRows = useMemo(() => returnShipments.map((item) => normalizeShipment(item)), [returnShipments])
+
+	const returnOrderKeys = useMemo(() => {
+		const keys = new Set()
+		normalizedReturnRows.forEach((shipment) => {
+			const orderKey = String(shipment.orderId || '').trim().toLowerCase()
+			const awbKey = String(shipment.awb || '').trim().toLowerCase()
+			if (orderKey) {
+				keys.add(`order:${orderKey}`)
+			}
+			if (awbKey) {
+				keys.add(`awb:${awbKey}`)
+			}
+		})
+		return keys
+	}, [normalizedReturnRows])
+
+	const getOrderType = useCallback((shipment) => {
+		const orderKey = String(shipment.orderId || '').trim().toLowerCase()
+		const awbKey = String(shipment.awb || '').trim().toLowerCase()
+		if ((orderKey && returnOrderKeys.has(`order:${orderKey}`)) || (awbKey && returnOrderKeys.has(`awb:${awbKey}`))) {
+			return 'Return order'
+		}
+		return 'Normal order'
+	}, [returnOrderKeys])
+
+	const forwardMissingRows = useMemo(() => filteredRows.filter((shipment) => isMissingShipment(shipment)), [filteredRows])
+
+	// Return orders whose return shipment label is still missing, mapped onto
+	// the main-table row shape so both lists share one Action required table.
+	const returnMissingRows = useMemo(() => {
+		const listedOrderIds = new Set(
+			forwardMissingRows.map((shipment) => String(shipment.orderId || '').trim().toLowerCase()).filter(Boolean),
+		)
+		return normalizedReturnRows
+			.map((shipment, index) => ({
+				...shipment,
+				sourceIndex: 1000000 + index,
+				awb: shipment.returnAwb || '',
+				courier: shipment.returnCourier || '',
+				deliveryStatus: shipment.returnStatus || shipment.deliveryStatus,
+				orderDate: shipment.returnPickupDate || shipment.orderDate,
+			}))
+			.filter((shipment) => {
+				const orderKey = String(shipment.orderId || '').trim().toLowerCase()
+				if (orderKey && listedOrderIds.has(orderKey)) {
+					return false
+				}
+				return rowMatchesFilters(shipment) && isMissingShipment(shipment)
 			})
-	}, [courierFilter, dateFrom, dateTo, deliveryStatusFilter, normalizedRows])
-	const totalPages = Math.max(1, Math.ceil(filteredRows.length / Number(pageSize)))
+	}, [normalizedReturnRows, forwardMissingRows, rowMatchesFilters])
+
+	const visibleFilteredRows = useMemo(() => (
+		orderTab === 'action' ? [...forwardMissingRows, ...returnMissingRows] : filteredRows
+	), [filteredRows, forwardMissingRows, returnMissingRows, orderTab])
+	const actionRequiredCount = useMemo(() => (
+		forwardMissingRows.length + returnMissingRows.length
+	), [forwardMissingRows, returnMissingRows])
+	const totalPages = Math.max(1, Math.ceil(visibleFilteredRows.length / Number(pageSize)))
 	const visibleRows = useMemo(() => {
 		const rowsPerPage = Number(pageSize)
 		const startIndex = (currentPage - 1) * rowsPerPage
-		return filteredRows.slice(startIndex, startIndex + rowsPerPage).map((shipment, index) => ({
+		return visibleFilteredRows.slice(startIndex, startIndex + rowsPerPage).map((shipment, index) => ({
 			...shipment,
 			absoluteIndex: shipment.sourceIndex ?? startIndex + index,
 		}))
-	}, [currentPage, filteredRows, pageSize])
+	}, [currentPage, visibleFilteredRows, pageSize])
 
 	const selectableIds = useMemo(() => visibleRows.map((shipment) => shipment.orderId).filter(Boolean), [visibleRows])
 	const allVisibleSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedOrderIds.includes(id))
@@ -417,7 +648,7 @@ function Dashboard() {
 		return Array.from({ length: totalPages }, (_, index) => index + 1)
 	}, [totalPages])
 	const dashboardStats = useMemo(() => {
-		return filteredRows.reduce(
+		return visibleFilteredRows.reduce(
 			(summary, shipment) => {
 				const paymentStatus = String(shipment.paymentStatus || '').toUpperCase()
 				const deliveryStatus = String(shipment.deliveryStatus || '').toUpperCase()
@@ -443,7 +674,7 @@ function Dashboard() {
 			},
 			{ prepaidOrders: 0, pendingOrders: 0, activeShipments: 0, totalValue: 0 },
 		)
-	}, [filteredRows])
+	}, [visibleFilteredRows])
 
 	useEffect(() => {
 		setCurrentPage(1)
@@ -491,7 +722,7 @@ function Dashboard() {
 							</svg>
 							Total orders
 						</span>
-						<strong>{filteredRows.length}</strong>
+						<strong>{visibleFilteredRows.length}</strong>
 					</div>
 					<div className="dashboard-stat-card">
 						<span>
@@ -530,7 +761,7 @@ function Dashboard() {
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v12a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18V6a2.5 2.5 0 0 1 2.5-2.5Zm2 4a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h4.5a1 1 0 1 0 0-2H8.5Z" />
 							</svg>
-							Order details
+							{orderTab === 'returned' ? 'Returned orders' : orderTab === 'action' ? 'Action required' : 'Order details'}
 						</h3>
 					</div>
 
@@ -606,7 +837,37 @@ function Dashboard() {
 					</div>
 				</div>
 
-				{error ? <p className="message error">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
+
+				<div className="order-view-tabs" role="tablist" aria-label="Order views">
+					<button
+						type="button"
+						role="tab"
+						aria-selected={orderTab === 'all'}
+						className={`order-view-tab${orderTab === 'all' ? ' is-active' : ''}`}
+						onClick={() => { setOrderTab('all'); setCurrentPage(1) }}
+					>
+						All orders
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={orderTab === 'returned'}
+						className={`order-view-tab${orderTab === 'returned' ? ' is-active' : ''}`}
+						onClick={() => { setOrderTab('returned'); setCurrentPage(1) }}
+					>
+						Returned orders
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={orderTab === 'action'}
+						className={`order-view-tab${orderTab === 'action' ? ' is-active' : ''}`}
+						onClick={() => { setOrderTab('action'); setCurrentPage(1) }}
+					>
+						Action required{actionRequiredCount > 0 ? ` (${actionRequiredCount})` : ''}
+					</button>
+				</div>
 
 				{selectedOrderIds.length > 0 ? (
 					<div className="issue-selection-bar" role="status">
@@ -619,9 +880,70 @@ function Dashboard() {
 						</div>
 					</div>
 				) : (
-					<p className="issue-selection-hint">Tick orders to report an issue with them, for example a delivered order showing another status, or a delayed payment.</p>
+					<p className="issue-selection-hint">
+					{orderTab === 'action'
+						? 'These orders have no shipment attached yet — no AWB or courier, which means the shipping-label PDF is still missing. Upload it from the Upload Label page.'
+						: 'Tick orders to report an issue with them, for example a delivered order showing another status, or a delayed payment.'}
+				</p>
 				)}
 
+				{orderTab === 'returned' ? (
+				<div className="shipments-scroll returned-orders-scroll">
+					<table className="shipments-table returned-orders-table" aria-label="Returned orders">
+						<thead>
+							<tr>
+								<th>AWB</th>
+								<th>Order ID</th>
+								<th>Pickup Date</th>
+								<th>Amount</th>
+								<th>Courier</th>
+								<th>Delivery Status</th>
+								<th>Customer</th>
+								<th>Tracking</th>
+							</tr>
+						</thead>
+						<tbody>
+							{filteredRows.length === 0 && !isLoading ? (
+								<tr>
+									<td colSpan="8" className="empty-cell">
+										No returned orders found
+									</td>
+								</tr>
+							) : null}
+							{visibleRows.map((shipment) => (
+								<tr key={'return-' + (shipment.returnAwb || 'row') + '-' + shipment.orderId}>
+									<td className="mono-text">{orderReportLink(shipment, shipment.returnAwb) ? <Link className="order-link" to={orderReportLink(shipment, shipment.returnAwb)} state={{ shipment }} title="Open order report">{shipment.returnAwb || '-'}</Link> : (shipment.returnAwb || '-')}</td>
+									<td className="mono-text">{orderReportLink(shipment, shipment.returnAwb) ? <Link className="order-link" to={orderReportLink(shipment, shipment.returnAwb)} state={{ shipment }} title="Open order report">{shipment.orderId || '-'}</Link> : (shipment.orderId || '-')}</td>
+									<td className="order-date-cell">{formatOrderDate(shipment.returnPickupDate)}</td>
+									<td className="amount-cell">{shipment.amount !== '' ? formatMoney(shipment.amount) : '-'}</td>
+									<td>
+										<CourierLogoCell courier={shipment.returnCourier} />
+									</td>
+									<td>
+										<span className={getDeliveryStatusClass(shipment.returnStatus)}>
+											{formatChipText(shipment.returnStatus)}
+										</span>
+									</td>
+									<td>
+										{orderReportLink(shipment, shipment.returnAwb) && shipment.customerName ? <Link className="order-link" to={`${orderReportLink(shipment, shipment.returnAwb)}#customer`} state={{ shipment }} title="Open order report">{shipment.customerName}</Link> : (shipment.customerName || '-')}
+										<br />
+										<span className="muted-text small-text">{shipment.customerPhone || ''}</span>
+									</td>
+									<td>
+										{(shipment.returnAwb || shipment.orderId) ? (
+											<button type="button" className="tracking-btn" onClick={() => void trackReturnStatus(shipment)} disabled={trackingKey === (shipment.returnAwb || shipment.orderId)}>
+												{trackingKey === (shipment.returnAwb || shipment.orderId) ? 'Checking...' : 'Track'}
+											</button>
+										) : (
+											'-'
+										)}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				) : (
 				<div className="shipments-scroll">
 						<table className="shipments-table merchant-orders-table" aria-label="Shipments table">
 						<thead>
@@ -637,6 +959,7 @@ function Dashboard() {
 								</th>
 								<th>AWB</th>
 								<th>Order ID</th>
+								<th>Order Type</th>
 								<th>Order date</th>
 								<th>Payment Result</th>
 								<th>Current Stage</th>
@@ -645,19 +968,20 @@ function Dashboard() {
 								<th>Delivery Status</th>
 								<th>Customer</th>
 								<th>Tracking</th>
+								<th>Delete</th>
 							</tr>
 						</thead>
 						<tbody>
-							{filteredRows.length === 0 && !isLoading ? (
+							{visibleFilteredRows.length === 0 && !isLoading ? (
 								<tr>
-									<td colSpan="11" className="empty-cell">
-										No payment orders found
+									<td colSpan="13" className="empty-cell">
+										{orderTab === 'action' ? 'No action required — every order has its shipping label attached.' : 'No payment orders found'}
 									</td>
 								</tr>
 							) : null}
 
 							{visibleRows.map((shipment) => (
-								<tr key={`${shipment.awb || 'row'}-${shipment.absoluteIndex}`} className={selectedOrderIds.includes(shipment.orderId) ? 'is-selected' : ''}>
+								<tr key={`${shipment.orderId || 'row'}-${shipment.awb || 'noawb'}-${shipment.absoluteIndex}`} className={selectedOrderIds.includes(shipment.orderId) ? 'is-selected' : ''}>
 									<td className="issue-check-cell">
 										<input
 											type="checkbox"
@@ -667,8 +991,13 @@ function Dashboard() {
 											onChange={() => toggleOrder(shipment.orderId)}
 										/>
 									</td>
-									<td className="mono-text">{shipment.awb || '-'}</td>
-									<td className="mono-text">{shipment.orderId || '-'}</td>
+									<td className="mono-text">{orderReportLink(shipment) ? <Link className="order-link" to={orderReportLink(shipment)} state={{ shipment }} title="Open order report">{shipment.awb || '-'}</Link> : (shipment.awb || '-')}</td>
+									<td className="mono-text">{orderReportLink(shipment) ? <Link className="order-link" to={orderReportLink(shipment)} state={{ shipment }} title="Open order report">{shipment.orderId || '-'}</Link> : (shipment.orderId || '-')}</td>
+									<td>
+										<span className={getOrderType(shipment) === 'Return order' ? 'status-badge status-pending' : 'status-badge status-neutral'}>
+											{getOrderType(shipment)}
+										</span>
+									</td>
 									<td className="order-date-cell">{formatOrderDate(shipment.orderDate)}</td>
 									<td>
 										<span className={getStatusClass(shipment.paymentStatus)}>
@@ -690,14 +1019,15 @@ function Dashboard() {
 										</span>
 									</td>
 									<td>
-										{shipment.customerName || '-'}
+										{orderReportLink(shipment) && shipment.customerName ? <Link className="order-link" to={`${orderReportLink(shipment)}#customer`} state={{ shipment }} title="Open order report">{shipment.customerName}</Link> : (shipment.customerName || '-')}
 										<br />
 										<span className="muted-text small-text">{shipment.customerPhone || ''}</span>
 									</td>
 									<td>
-										{shipment.awb ? (
+										{(shipment.awb || shipment.orderId) ? (
 											<button
 												type="button"
+												className="tracking-btn"
 												onClick={() => void trackShipmentStatus(shipment)}
 												disabled={trackingKey === (shipment.awb || shipment.orderId)}
 											>
@@ -707,15 +1037,25 @@ function Dashboard() {
 											'-'
 										)}
 									</td>
+								<td>
+									{shipment.orderId ? (
+										<button type="button" className="danger-btn" onClick={() => void deleteOrder(shipment)} disabled={deletingOrderId === shipment.orderId}>
+											{deletingOrderId === shipment.orderId ? 'Deleting...' : 'Delete'}
+										</button>
+									) : (
+										'-'
+									)}
+								</td>
 								</tr>
 							))}
 						</tbody>
 					</table>
 				</div>
 
+				)}
 				<div className="shipments-pager">
 					<span className="muted-text small-text">
-						Showing {visibleRows.length} of {filteredRows.length} payment orders.
+						Showing {visibleRows.length} of {visibleFilteredRows.length} {orderTab === 'returned' ? 'return orders' : orderTab === 'action' ? 'orders needing a label' : 'payment orders'}.
 					</span>
 					<div className="pagination-controls" aria-label="Payment order pagination">
 						<button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage === 1}>

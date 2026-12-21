@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       EscroSafe for WooCommerce & WordPress
  * Description:       Adds "Pay with EscroSafe" to WooCommerce checkout, and a [escrosafe_button] shortcode for WordPress sites without WooCommerce.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            EscroSafe
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ESCROSAFE_VERSION', '1.0.0' );
+define( 'ESCROSAFE_VERSION', '1.1.0' );
 define( 'ESCROSAFE_FILE', __FILE__ );
 define( 'ESCROSAFE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ESCROSAFE_URL', plugin_dir_url( __FILE__ ) );
@@ -47,6 +47,8 @@ add_action(
 		}
 
 		require_once ESCROSAFE_DIR . 'includes/class-escrosafe-gateway.php';
+		require_once ESCROSAFE_DIR . 'includes/class-escrosafe-payment-check.php';
+		EscroSafe_Payment_Check::init();
 
 		add_filter(
 			'woocommerce_payment_gateways',

@@ -39,7 +39,7 @@ export async function uploadLabelPdf({ file, orderId }) {
 // Uploads a shipping-label PDF to the forgery-risk validator
 // (tracking.api.v1.validate.PDFValidator) ??? see that file for the full
 // scoring pipeline this response's risk_analysis comes from.
-export async function uploadTrackingPdf({ file, secureupiOrderId, updateRecordId }) {
+export async function uploadTrackingPdf({ file, secureupiOrderId, updateRecordId, labelType }) {
 	const formData = new FormData()
 	const csrfToken = getCookie('csrftoken')
 	const headers = {
@@ -50,7 +50,7 @@ export async function uploadTrackingPdf({ file, secureupiOrderId, updateRecordId
 		headers['X-CSRFToken'] = csrfToken
 	}
 
-	formData.append('file', file)
+	formData.append('file', file); if (labelType) { formData.append('label_type', labelType) }
 	if (secureupiOrderId) {
 		formData.append('secureupi_order_id', secureupiOrderId)
 	}

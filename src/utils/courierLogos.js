@@ -8,6 +8,7 @@ import ecomExpressLogo from '../assets/couriers/ecom-express.png'
 import ekartLogo from '../assets/couriers/ekart.png'
 import shadowfaxLogo from '../assets/couriers/shadowfax.svg'
 import shiprocketLogo from '../assets/couriers/shiprocket.png'
+import sequelLogo from '../assets/couriers/sequel.png'
 import xpressbeesLogo from '../assets/couriers/xpressbees.png'
 
 export const courierLogos = [
@@ -19,6 +20,7 @@ export const courierLogos = [
 	{ keys: ['shadowfax', 'shadow fax'], label: 'Shadowfax', logo: shadowfaxLogo },
 	{ keys: ['shiprocket'], label: 'Shiprocket', logo: shiprocketLogo },
 	{ keys: ['xpressbees', 'xpress bees', 'xpress_bees'], label: 'Xpressbees', logo: xpressbeesLogo },
+	{ keys: ['sequel'], label: 'Sequel', logo: sequelLogo },
 ]
 
 export function normalizeCourierName(courier) {

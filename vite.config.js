@@ -29,6 +29,10 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
+      '/mock-omniware': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
       '/payments': {
         target: 'http://localhost:8000',
         changeOrigin: true,

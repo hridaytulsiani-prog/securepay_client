@@ -57,6 +57,25 @@ export async function saveMerchantPolicy(payload) {
 	return handleApiResponse(response)
 }
 
+export async function getMerchantBranding() {
+	const response = await fetch(`${API_BASE_URL}/merchants/branding/`, {
+		method: 'GET',
+		headers: buildJsonHeaders(),
+	})
+
+	return handleApiResponse(response)
+}
+
+export async function saveMerchantBranding(payload) {
+	const response = await fetch(`${API_BASE_URL}/merchants/branding/`, {
+		method: 'POST',
+		headers: buildJsonHeaders(),
+		body: JSON.stringify(payload),
+	})
+
+	return handleApiResponse(response)
+}
+
 export async function getCheckoutSessions() {
 	const response = await fetch(`${API_BASE_URL}/payments/v1/checkout-sessions/`, {
 		method: 'GET',

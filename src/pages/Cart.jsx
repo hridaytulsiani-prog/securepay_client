@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../utils/cart'
 import { createMerchantOrderId, readOrderDraft, writeOrderDraft } from '../utils/orderDraft'
 import { formatInr, handleImgError } from '../constants/storeProducts'
 import StoreStepper from '../components/StoreStepper'
+import { getUser } from '../utils/storage'
+import { prewarmCheckoutSession, readyOrderFields } from '../utils/prewarmCheckout'
 
 // Cart + delivery details. "Proceed to buy" saves the details and moves on to
 // /checkout, where the payment method is chosen and EscroSafe is launched
@@ -20,6 +22,19 @@ function Cart() {
 		...(readOrderDraft() || {}),
 	}))
 	const [message, setMessage] = useState('')
+
+	// All six order fields filled (order id, amount, name, phone, email, address): start the
+	// payment QR now, before "Proceed to buy", so it is ready by the time the buyer gets there.
+	useEffect(() => {
+		const user = getUser()
+		const merchantKey = user?.merchant_key || user?.merchantKey || user?.publishable_key || ''
+		const fields = readyOrderFields(createOrderForm, cartTotal)
+		if (!merchantKey || !fields) {
+			return undefined
+		}
+		const timer = window.setTimeout(() => prewarmCheckoutSession(merchantKey, fields), 700)
+		return () => window.clearTimeout(timer)
+	}, [createOrderForm, cartTotal])
 
 	const handleChange = (field, value) => {
 		setCreateOrderForm((currentForm) => ({ ...currentForm, [field]: value }))

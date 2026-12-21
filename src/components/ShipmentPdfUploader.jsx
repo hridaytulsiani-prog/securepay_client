@@ -1,6 +1,7 @@
 // Real (wired-up) label upload UI — feeds the shipping-label forgery
 // validator (tracking.api.v1.validate.PDFValidator via api/labels.js's
 // uploadTrackingPdf). Saved validation records are shown below the form.
+import ErrorToast from './ErrorToast'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deletePdfValidationRecord, fetchPdfValidationRecords, uploadTrackingPdf } from '../api/labels'
@@ -20,6 +21,7 @@ function sanitizeBrandText(message) {
 function ShipmentPdfUploader() {
 	const navigate = useNavigate()
 	const [pdfFiles, setPdfFiles] = useState([])
+	const [labelType, setLabelType] = useState('normal')
 	const [progress, setProgress] = useState('')
 	const [isUploading, setIsUploading] = useState(false)
 	const [records, setRecords] = useState([])
@@ -33,6 +35,7 @@ function ShipmentPdfUploader() {
 	const [confirmingDeleteId, setConfirmingDeleteId] = useState(null)
 	const [isBulkDeleteArmed, setIsBulkDeleteArmed] = useState(false)
 	const [isDeleting, setIsDeleting] = useState(false)
+	const visibleRecords = records.filter((record) => (record.label_type || 'normal') === labelType);
 
 	const showToast = useCallback((message, tone = 'info') => {
 		const cleanMessage = sanitizeBrandText(message)
@@ -110,8 +113,19 @@ function ShipmentPdfUploader() {
 		return record?.status === 'approved' ? 'label-reason-cell reason-accepted' : 'label-reason-cell'
 	}
 
+	// Rejected labels arrive with a long backend explanation — the table only
+	// shows the one-line headline, while the full guidance stays on hover.
 	const getMerchantVisibleReason = (record) => {
-		if (record?.reason) return sanitizeBrandText(record.reason)
+		if (record?.reason) {
+			const reason = sanitizeBrandText(record.reason)
+			if (/^this looks like a return label/i.test(reason)) {
+				return 'This looks like a return label'
+			}
+			if (/^this looks like a forward shipment label/i.test(reason)) {
+				return 'This looks like a forward shipment label'
+			}
+			return reason
+		}
 		if (record?.status === 'approved') return 'Label accepted'
 		if (record?.status === 'not_approved') return 'Label could not be verified'
 		return 'Checking label'
@@ -160,7 +174,7 @@ function ShipmentPdfUploader() {
 			return
 		}
 
-		const uploadedFileNames = new Set(records.map((record) => normalizeFileName(record.file_name)))
+		const uploadedFileNames = new Set(visibleRecords.map((record) => normalizeFileName(record.file_name)))
 		const alreadyUploadedFile = pdfFiles.find((file) => uploadedFileNames.has(normalizeFileName(file.name)))
 		if (alreadyUploadedFile) {
 			showToast(`This PDF is already uploaded: ${alreadyUploadedFile.name}`)
@@ -192,7 +206,7 @@ function ShipmentPdfUploader() {
 				const file = pdfFiles[fileIndex]
 				try {
 					const response = await uploadTrackingPdf({
-						file,
+						file, labelType,
 					})
 					results[fileIndex] = { file, ok: true, response }
 					if (response.upload_record) {
@@ -284,7 +298,7 @@ function ShipmentPdfUploader() {
 			const response = await uploadTrackingPdf({
 				file,
 				secureupiOrderId: record.order_id,
-				updateRecordId: record.id,
+				updateRecordId: record.id, labelType: record.label_type || 'normal',
 			})
 
 			if (response.upload_record) {
@@ -417,7 +431,7 @@ function ShipmentPdfUploader() {
 						</button>
 					</div>
 					<p className="label-upload-modal-copy">
-						{pdfFiles.length} PDF{pdfFiles.length === 1 ? '' : 's'} will be uploaded for label validation.
+						{pdfFiles.length} PDF{pdfFiles.length === 1 ? '' : 's'} will be uploaded as {labelType === 'return' ? 'a return' : 'a normal'} shipment label for validation.
 					</p>
 					<ul className="label-upload-file-list">
 						{pdfFiles.map((file) => (
@@ -459,6 +473,14 @@ function ShipmentPdfUploader() {
 					</h3>
 				</div>
 
+
+					<div className="label-type-row">
+						<span className="label-type-label">Label type</span>
+						<div className="label-type-toggle" role="radiogroup" aria-label="Label type">
+							<button type="button" role="radio" aria-checked={labelType === 'normal'} className={`label-type-option${labelType === 'normal' ? ' is-active' : ''}`} onClick={() => { setLabelType('normal'); setSelectedRecordIds([]); setIsBulkDeleteArmed(false); }}>Normal order</button>
+							<button type="button" role="radio" aria-checked={labelType === 'return'} className={`label-type-option${labelType === 'return' ? ' is-active' : ''}`} onClick={() => { setLabelType('return'); setSelectedRecordIds([]); setIsBulkDeleteArmed(false); }}>Returned order</button>
+						</div>
+					</div>
 				<div className="tracking-row upload-pdf-row">
 					<label className="upload-pdf-field">
 						PDF Files
@@ -509,7 +531,7 @@ function ShipmentPdfUploader() {
 				<div className="muted-text small-text">{progress}</div>
 			</div>
 
-			{recordsError ? <p className="message error">{recordsError}</p> : null}
+			<ErrorToast message={recordsError} onClose={() => setRecordsError('')} />
 
 			<div className="shipments-scroll">
 				<table className="shipments-table" aria-label="PDF validation records table">
@@ -521,6 +543,7 @@ function ShipmentPdfUploader() {
 							<th>Courier Partner</th>
 							<th>AWB</th>
 							<th>Order ID</th>
+							<th>Delivery</th>
 							<th>Upload Time</th>
 							<th>Reason</th>
 							<th>Update</th>
@@ -529,15 +552,15 @@ function ShipmentPdfUploader() {
 						</tr>
 					</thead>
 					<tbody>
-						{records.length === 0 && !isLoadingRecords ? (
+						{visibleRecords.length === 0 && !isLoadingRecords ? (
 							<tr>
-								<td colSpan="11" className="empty-cell">
+								<td colSpan="12" className="empty-cell">
 									No PDF records found
 								</td>
 							</tr>
 						) : null}
 
-						{records.map((record) => (
+						{visibleRecords.map((record) => (
 							<tr key={record.id} className={selectedRecordIds.includes(record.id) ? 'is-selected' : ''}>
 								<td>{record.file_name || '-'}</td>
 								<td>
@@ -555,8 +578,9 @@ function ShipmentPdfUploader() {
 								</td>
 								<td className="mono-text">{record.awb || '-'}</td>
 								<td className="mono-text">{record.order_id || '-'}</td>
+								<td>{record.order_delivery_status || '-'}</td>
 								<td>{record.uploaded_at ? new Date(record.uploaded_at).toLocaleString() : '-'}</td>
-								<td className={getReasonClassName(record)}>{renderMerchantVisibleReason(record)}</td>
+								<td className={getReasonClassName(record)} title={record?.reason ? sanitizeBrandText(record.reason) : undefined}>{renderMerchantVisibleReason(record)}</td>
 								<td>
 									<label className={`table-file-action ${updatingRecordId === record.id ? 'is-disabled' : ''}`}>
 										<span>{updatingRecordId === record.id ? 'Updating...' : 'Update'}</span>
@@ -591,13 +615,9 @@ function ShipmentPdfUploader() {
 									</div>
 								</td>
 								<td>
-									{record.status === 'not_approved' ? (
-										<button type="button" className="secondary-btn" onClick={() => openSupportForRecord(record)}>
-											Contact
-										</button>
-									) : (
-										'-'
-									)}
+									<button type="button" className="secondary-btn" onClick={() => openSupportForRecord(record)}>
+										Contact
+									</button>
 								</td>
 							</tr>
 						))}

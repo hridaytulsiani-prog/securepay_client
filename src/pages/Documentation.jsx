@@ -1,185 +1,118 @@
-import { useState, useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import MerchantNav from '../components/MerchantNav'
 import { isAuthenticated } from '../utils/storage'
-import blueDartLogo from '../assets/couriers/blue-dart-real.png'
-import delhiveryLogo from '../assets/couriers/delhivery-real.png'
-import dtdcLogo from '../assets/couriers/dtdc-real.png'
-import ekartLogo from '../assets/couriers/ekart-real.png'
-import shadowfaxLogo from '../assets/couriers/shadowfax.svg'
-import shiprocketLogo from '../assets/couriers/shiprocket-real.png'
-import xpressbeesLogo from '../assets/couriers/xpressbees-real.png'
-
-// Same logo boxes as the "delivery partners" strip on the landing page.
-const SUPPORTED_COURIERS = [
-	{ key: 'blue_dart', label: 'Blue Dart', logo: blueDartLogo },
-	{ key: 'delhivery', label: 'Delhivery', logo: delhiveryLogo },
-	{ key: 'dtdc', label: 'DTDC', logo: dtdcLogo },
-	{ key: 'ekart', label: 'Ekart', logo: ekartLogo },
-	{ key: 'shadowfax', label: 'Shadowfax', logo: shadowfaxLogo },
-	{ key: 'shiprocket', label: 'Shiprocket', logo: shiprocketLogo },
-	{ key: 'xpressbees', label: 'Xpressbees', logo: xpressbeesLogo },
-]
+import paymentArt from '../assets/partner/payment.svg'
+import heldArt from '../assets/partner/held.svg'
+import paidArt from '../assets/partner/paid.svg'
+import refundArt from '../assets/partner/refund.svg'
 
 const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/detail/ceipgcbdcajfpledhnnafgodaajgfkog?utm_source=item-share-cb'
 
+const DOC_PAGES = {
+	partnership: {
+		kicker: 'Our payment partner',
+		title: 'Payment Aggregator Partnership',
+		summary: 'Omniware Technologies is our payment partner. Here is how money moves on a prepaid order: how it is collected, held, paid out to you and refunded.',
+	},
+	// API documentation hidden for now: /docs/api redirects to the partnership page.
+	// api: {
+	// 	kicker: 'For your developers',
+	// 	title: 'API Documentation (v1)',
+	// 	summary: 'Merchant REST endpoints, request fields and error responses.',
+	// },
+	'chrome-extension': {
+		kicker: 'Save time on labels',
+		title: 'Chrome Extension Guide',
+		summary: 'Shipping label PDFs you download from your courier dashboard upload to EscroSafe on their own.',
+	},
+}
+
+// How money moves on a prepaid order, one picture per step.
+const PARTNER_STEPS = [
+	{
+		title: 'Your customer pays by UPI',
+		text: 'After choosing Cash on Delivery, your customer can pay upfront with any UPI app. The order is marked paid only after the payment is verified.',
+		art: paymentArt,
+	},
+	{
+		title: 'The money is held for that order',
+		text: 'While you ship, the payment stays with our payment partner. You know the order is paid, and your customer knows the money is protected until delivery.',
+		art: heldArt,
+	},
+	{
+		title: 'You get paid after delivery',
+		text: 'Your payout is released 12 hours after delivery is confirmed. It is sent on the next working day to the bank account you verified during KYC, with no request or follow-up from you.',
+		art: paidArt,
+	},
+	{
+		title: 'Refunds are checked first',
+		text: 'EscroSafe reviews and verifies every refund request. If your input is needed, we share the details with you. You can challenge a request, and a challenged one gets a closer check before a decision is made.',
+		art: refundArt,
+	},
+]
+
 function Documentation() {
-	const [searchParams, setSearchParams] = useSearchParams()
-	const initialTab = searchParams.get('tab') || 'integration'
-	const [activeTab, setActiveTab] = useState(initialTab)
-	const [copiedSnippet, setCopiedSnippet] = useState(null)
-	const [language, setLanguage] = useState('curl')
+	const { page } = useParams()
+	const [searchParams] = useSearchParams()
 	
 	const isAuthed = isAuthenticated()
-	const docTabs = [
-		{ id: 'integration', label: 'Payment Aggregator Partnership' },
-		{ id: 'api', label: 'API Documentation' },
-		{ id: 'extension', label: 'Chrome Extension Guide' },
-	]
 
 	useEffect(() => {
-		const tab = searchParams.get('tab')
-		if (tab && ['integration', 'api', 'extension'].includes(tab)) {
-			setActiveTab(tab)
-		}
-	}, [searchParams])
+		window.scrollTo(0, 0)
+		const previous = document.title
+		if (DOC_PAGES[page]) document.title = `${DOC_PAGES[page].title} | EscroSafe`
+		return () => { document.title = previous }
+	}, [page])
 
-	const handleTabChange = (tab) => {
-		setActiveTab(tab)
-		setSearchParams({ tab })
-	}
-
-	const copyToClipboard = (text, id) => {
-		navigator.clipboard.writeText(text)
-		setCopiedSnippet(id)
-		setTimeout(() => setCopiedSnippet(null), 2000)
+	if (!DOC_PAGES[page]) {
+		// Old links looked like /docs?tab=api
+		const oldTab = { api: 'api', extension: 'chrome-extension' }[searchParams.get('tab')]
+		return <Navigate to={`/docs/${oldTab || 'partnership'}`} replace />
 	}
 
 	return (
 		<div className="doc-page">
-			{/* Hero Banner */}
-			<div className="doc-hero">
-				<h1>Developer & Merchant Resources</h1>
-				<p>Complete integration guides, REST API reference, and Chrome extension setup for EscroSafe assurance.</p>
-			</div>
+			<MerchantNav className="doc-topbar" signedIn={isAuthed}>
+				<Link className="doc-home" to="/">
+					<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6M5 7.5V17h10V7.5M8.5 17v-5h3v5" /></svg>
+					Back to home
+				</Link>
+			</MerchantNav>
 
-			{/* Main Container */}
-			<div className="doc-container">
-				<div className="doc-tabs" role="tablist" aria-label="Developer resources">
-					{docTabs.map((tab) => (
-						<button
-							key={tab.id}
-							type="button"
-							className={`doc-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-							onClick={() => handleTabChange(tab.id)}
-							role="tab"
-							aria-selected={activeTab === tab.id}
-						>
-							{tab.label}
-						</button>
-					))}
+			<main className="doc-container">
+				<div className="doc-heading">
+					<span className="doc-kicker">{DOC_PAGES[page].kicker}</span>
+					<h1>{DOC_PAGES[page].title}</h1>
+					<p>{DOC_PAGES[page].summary}</p>
+					{page === 'chrome-extension' && (
+						<a href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer" className="extension-download">
+							<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12" /></svg>
+							Download the extension
+						</a>
+					)}
 				</div>
 
-				{/* Tab 1: Payment Aggregator Partnership */}
-				{activeTab === 'integration' && (
+				{/* Payment Aggregator Partnership */}
+				{page === 'partnership' && (
 					<section className="doc-content-section">
-						<h2>Payment Aggregator Partnership Guide</h2>
-						<p className="doc-lead">
-							EscroSafe is not itself a payment aggregator, it sits as a decision layer between you and the customer. Your customer's money is actually collected and held by your linked payment aggregator partner. EscroSafe validates the shipping label and confirms delivery with the courier, and only then instructs the aggregator to <b>release</b> the held funds to you or <b>refund</b> the customer.
-						</p>
-
-						<div className="integration-steps font-body">
-							<div className="step-card">
-								<div className="step-number">1</div>
-								<div className="step-body">
-									<h3>Sign Up, Complete KYC & Link Your Aggregator Account</h3>
-									<p>When you create your merchant account and log in for the first time, that same onboarding also completes your KYC and links your account to our partnered payment aggregator. EscroSafe stores that link (aggregator provider + your aggregator account ID) against your merchant profile, so every order you take is automatically routed through your linked aggregator, no separate signup with the aggregator is needed.</p>
-									<div className="code-block-wrapper">
-										<pre className="code-block">
-{`Authorization: Bearer <MERCHANT_ID>-<SESSION_TOKEN>
-Content-Type: application/json`}
-										</pre>
+						<ol className="partner-steps">
+							{PARTNER_STEPS.map((step, index) => (
+								<li key={step.title}>
+									<div>
+										<h3><span className="partner-number">{index + 1}</span>{step.title}</h3>
+										<p>{step.text}</p>
 									</div>
-									<p>This session token (from <code>POST /merchants/login/</code>) is what every request below is authenticated with.</p>
-								<p>The first time you log in, you're also asked to choose your courier partners (Blue Dart, Delhivery, DTDC, Ekart, Shadowfax, Shiprocket, Xpressbees), this is where EscroSafe's shipment validation and tracking get wired up per courier. Blue Dart specifically requires an OTP-enabled plan; EscroSafe does not support the basic (non-OTP) Blue Dart plan.</p>
-								</div>
-							</div>
-
-							<div className="step-card">
-								<div className="step-number">2</div>
-								<div className="step-body">
-									<h3>Customer Pays: Funds Are Held, Not Settled</h3>
-									<p>Checkout is started through your linked aggregator. The customer's payment is captured and placed in a per-order hold rather than settling straight to your bank account, that hold is what lets EscroSafe step in before the money actually moves. <b>Note:</b> <code>amount</code> must be an integer in <i>paise</i> (₹1499.00 = <code>149900</code>).</p>
-
-									<div className="lang-switcher">
-										<button type="button" className={language === 'curl' ? 'active' : ''} onClick={() => setLanguage('curl')}>cURL</button>
-										<button type="button" className={language === 'node' ? 'active' : ''} onClick={() => setLanguage('node')}>Node.js (Fetch)</button>
-										<button type="button" className={language === 'python' ? 'active' : ''} onClick={() => setLanguage('python')}>Python</button>
-									</div>
-
-									{language === 'curl' && (
-										<div className="code-block-wrapper">
-											<button type="button" className="copy-btn" onClick={() => copyToClipboard(curlOrderCode, 'curlOrder')}>
-												{copiedSnippet === 'curlOrder' ? 'Copied!' : 'Copy cURL'}
-											</button>
-											<pre className="code-block">{curlOrderCode}</pre>
-										</div>
-									)}
-
-									{language === 'node' && (
-										<div className="code-block-wrapper">
-											<button type="button" className="copy-btn" onClick={() => copyToClipboard(nodeOrderCode, 'nodeOrder')}>
-												{copiedSnippet === 'nodeOrder' ? 'Copied!' : 'Copy Node.js'}
-											</button>
-											<pre className="code-block">{nodeOrderCode}</pre>
-										</div>
-									)}
-
-									{language === 'python' && (
-										<div className="code-block-wrapper">
-											<button type="button" className="copy-btn" onClick={() => copyToClipboard(pyOrderCode, 'pyOrder')}>
-												{copiedSnippet === 'pyOrder' ? 'Copied!' : 'Copy Python'}
-											</button>
-											<pre className="code-block">{pyOrderCode}</pre>
-										</div>
-									)}
-								</div>
-							</div>
-
-							<div className="step-card">
-								<div className="step-number">3</div>
-								<div className="step-body">
-									<h3>Upload the Shipping Label for Validation</h3>
-									<p>Once the order ships, upload the courier's PDF label (via the dashboard, or automatically through the Chrome extension). EscroSafe checks the label against the order, courier, AWB, amount, tamper signs, and separately confirms delivery status directly with the courier.</p>
-								</div>
-							</div>
-
-							<div className="step-card">
-								<div className="step-number">4</div>
-								<div className="step-body">
-									<h3>EscroSafe Decides: Release or Refund</h3>
-									<p>This is the core of the partnership, you never call a "release" or "refund" API yourself. Once the label is approved <i>and</i> the courier confirms delivery, EscroSafe instructs your aggregator to release the held funds to you. If delivery fails, the courier reports a return, or no valid label shows up within the review window, EscroSafe instructs the aggregator to refund the customer instead. Anything the evidence doesn't clearly support is held for manual review rather than moved automatically.</p>
-								</div>
-							</div>
-
-							<div className="step-card">
-								<div className="step-number">5</div>
-								<div className="step-body">
-									<h3>Track the Outcome</h3>
-									<p>Every release or refund shows up as a notification on your dashboard, and you can pull the same feed via <code>GET /payments/v1/notifications/</code> with your session token, useful if you want to mirror payout status back into your own systems.</p>
-								</div>
-							</div>
-						</div>
+									<img src={step.art} alt="" />
+								</li>
+							))}
+						</ol>
 					</section>
 				)}
 
-				{/* Tab 2: API Reference */}
-				{activeTab === 'api' && (
+				{/* API Reference */}
+				{page === 'api' && (
 					<section className="doc-content-section">
-						<h2>API Reference (v1)</h2>
-						<p className="doc-lead">
-							Comprehensive specification of all EscroSafe merchant REST endpoints, parameters, field validations, and error payload structures.
-						</p>
-
 						<div className="endpoint-card">
 							<div className="endpoint-header">
 								<span className="http-badge post">POST</span>
@@ -352,156 +285,32 @@ Content-Type: multipart/form-data`}
 					</section>
 				)}
 
-				{/* Tab 3: Chrome Extension Guide */}
-				{activeTab === 'extension' && (
-					<section className="doc-content-section">
-						<h2>EscroSafe Chrome Extension Guide</h2>
-						<p className="doc-lead">
-							Automate shipping label verification! The EscroSafe Chrome/Edge Extension automatically intercepts courier PDF downloads from courier dashboards (Blue Dart, Delhivery, etc.) and uploads them directly to your EscroSafe merchant portal.
-						</p>
+				{/* Chrome Extension Guide */}
+				{page === 'chrome-extension' && (
+					<section className="doc-content-section extension-guide">
+						<h2>Set it up once</h2>
+						<ol>
+							<li><strong>Install it.</strong> Open the download link and choose <b>Add to Chrome</b>.</li>
+							<li><strong>Log in to EscroSafe</strong> in the same Chrome browser. The extension uses that login, so there is nothing to copy or paste.</li>
+							<li><strong>Open the extension</strong> from the puzzle icon in the Chrome toolbar. It shows <b>Ready</b> when it is connected. Keep <b>Auto-upload new PDF downloads</b> ticked.</li>
+						</ol>
 
-						<div className="token-assistant-box">
-							<div className="token-assistant-info">
-								<span className="assistant-badge">Automatic session connection</span>
-								<h3>No token copy-paste required</h3>
-								<p>
-									{isAuthed
-										? "The extension reads your active EscroSafe merchant session in this browser and attaches it to uploads automatically."
-										: "Log in to your EscroSafe merchant account in this browser before using the extension."}
-								</p>
-							</div>
-							{!isAuthed && (
-								<Link to="/login" className="login-token-btn">
-									Log in to EscroSafe
-								</Link>
-							)}
-							<a href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer" className="login-token-btn">
-								Open Chrome Web Store
-							</a>
-						</div>
-
-						<div className="extension-guide-grid">
-							<div className="ext-step-card">
-								<div className="ext-step-num">Step 1</div>
-								<h3>Locate Extension Directory</h3>
-								<p>The Chrome Extension source code is located in your project directory at:</p>
-								<code className="ext-path">C:\Users\kunal\Music\Secure-Pay\securepay-extension</code>
-							</div>
-
-							<div className="ext-step-card">
-								<div className="ext-step-num">Step 2</div>
-								<h3>Enable Developer Mode</h3>
-								<p>Open Google Chrome or Microsoft Edge and navigate to the extension manager:</p>
-								<ul className="ext-list">
-									<li>Chrome: <code>chrome://extensions</code></li>
-									<li>Edge: <code>edge://extensions</code></li>
-								</ul>
-								<p>Toggle the <b>"Developer mode"</b> switch in the top right corner.</p>
-							</div>
-
-							<div className="ext-step-card">
-								<div className="ext-step-num">Step 3</div>
-								<h3>Load Unpacked Extension</h3>
-								<p>Click the <b>"Load unpacked"</b> button and select the <code>securepay-extension</code> folder.</p>
-							</div>
-
-							<div className="ext-step-card">
-								<div className="ext-step-num">Step 4</div>
-								<h3>Confirm Extension Connection</h3>
-								<p>Click the EscroSafe puzzle piece icon in your Chrome toolbar:</p>
-								<ul className="ext-list">
-									<li>Set API URL: <code>http://localhost:8000/tracking/openapi/pdf/upload/</code></li>
-									<li>Make sure the EscroSafe session status shows connected</li>
-									<li>Keep <i>"Auto-upload new PDF downloads"</i> enabled</li>
-									<li>Click <b>"Save Settings"</b></li>
-								</ul>
-							</div>
-						</div>
-
-						<div className="ext-modes-section font-body">
-							<h3>Extension Capabilities & Workflows</h3>
-							
-							<div className="mode-card">
-								<h4>1. Automatic Download Interception</h4>
-								<p>Whenever you download a shipping label PDF from courier portals (e.g. Shiprocket, Blue Dart, Ekart), the extension detects completed PDF downloads and automatically posts them to EscroSafe in the background.</p>
-							</div>
-
-							<div className="mode-card">
-								<h4>2. Manual PDF Drag & Drop Upload</h4>
-								<p>If a courier download URL requires session re-authentication, open the extension popup and use the manual file uploader to upload one or multiple label PDFs instantly.</p>
-							</div>
-
-							<div className="mode-card">
-								<h4>3. Saved PDF Folder Batch Upload (Print Dialogs)</h4>
-								<p>When Delhivery or other couriers open a browser print dialog instead of a direct download, save the PDF to a designated folder on your computer. Open the popup under <i>"Saved PDF Folder"</i>, select the folder, and click <b>Upload Folder PDFs</b>.</p>
-							</div>
-						</div>
-
-						<div className="couriers-supported">
-							<h3>Supported Courier Services</h3>
-							<div className="doc-courier-logos">
-								{SUPPORTED_COURIERS.map((courier) => (
-									<span className={`landing-courier-logo logo-${courier.key}`} key={courier.key}>
-										<img src={courier.logo} alt={`${courier.label} logo`} />
-									</span>
-								))}
-							</div>
-						</div>
+						<h2>Using it every day</h2>
+						<dl>
+							<dt>Downloading a label</dt>
+							<dd>Download the label PDF from your courier dashboard as you normally do. It is uploaded and matched to the order.</dd>
+							<dt>If your courier opens a print window</dt>
+							<dd>Save the labels as PDFs into one folder. In the extension, choose that folder and click <b>Upload folder PDFs</b>.</dd>
+							<dt>Checking what was uploaded</dt>
+							<dd><b>Recent downloads</b> in the extension shows each file. If a label was not accepted, the reason is shown next to it.</dd>
+							<dt>If it says Login needed</dt>
+							<dd>Log in to EscroSafe again, then reopen the extension.</dd>
+						</dl>
 					</section>
 				)}
-			</div>
+			</main>
 		</div>
 	)
 }
-
-const curlOrderCode = `curl --request POST "http://localhost:8000/payments/phonepe/initiate/" \\
-  --header "Authorization: Bearer <MERCHANT_ID>-<SESSION_TOKEN>" \\
-  --header "Content-Type: application/json" \\
-  --data '{
-    "merchantOrderId": "ORD-2026-000123",
-    "amount": 149900,
-    "redirectUrl": "https://merchant.com/checkout/return",
-    "mobileNumber": "9869094746",
-    "customerName": "Sarthak Chavande",
-    "customerEmail": "sarthak@example.com"
-  }'`
-
-const nodeOrderCode = `const response = await fetch('http://localhost:8000/payments/phonepe/initiate/', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer <MERCHANT_ID>-<SESSION_TOKEN>',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    merchantOrderId: 'ORD-2026-000123',
-    amount: 149900, // in paise
-    redirectUrl: 'https://merchant.com/checkout/return',
-    mobileNumber: '9869094746',
-    customerName: 'Sarthak Chavande',
-    customerEmail: 'sarthak@example.com'
-  })
-});
-const data = await response.json();
-console.log('Redirect customer to:', data.redirectUrl);`
-
-const pyOrderCode = `import requests
-
-url = "http://localhost:8000/payments/phonepe/initiate/"
-headers = {
-    "Authorization": "Bearer <MERCHANT_ID>-<SESSION_TOKEN>",
-    "Content-Type": "application/json"
-}
-payload = {
-    "merchantOrderId": "ORD-2026-000123",
-    "amount": 149900,  # in paise
-    "redirectUrl": "https://merchant.com/checkout/return",
-    "mobileNumber": "9869094746",
-    "customerName": "Sarthak Chavande",
-    "customerEmail": "sarthak@example.com"
-}
-
-response = requests.post(url, json=payload, headers=headers)
-data = response.json()
-print("Redirect customer to:", data.get("redirectUrl"))`
 
 export default Documentation

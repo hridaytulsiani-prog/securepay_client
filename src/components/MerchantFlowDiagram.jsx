@@ -72,6 +72,7 @@ function ShipDemo() {
 const icons = {
 	store: <path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5" />,
 	safe: <path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9.5 4.1-1.9 7-5.2 7-9.5V6zM9 11h6v5H9zM10.2 11V9.5a1.8 1.8 0 013.6 0V11" />,
+	unlocked: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 016.7-1.4M12 14.5v2" />,
 	customer: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />,
 }
 
@@ -112,7 +113,7 @@ function MerchantFlowDiagram() {
 				<div className="mfs-money">&#8377;1,299</div>
 				<div className="mfs-nodes">
 					<Node icon="store" label="Your store" active={scene.id === 'ship' || scene.id === 'paid'} />
-					<Node icon="safe" label="Held safely" active={scene.id === 'pay' || scene.id === 'ship'} />
+					<Node icon={scene.id === 'cod' ? 'unlocked' : 'safe'} label={scene.id === 'cod' ? 'No security' : 'Held safely'} active={scene.id === 'pay' || scene.id === 'ship'} />
 					<Node icon="customer" label="Customer" active={scene.id === 'cod' || scene.id === 'pay'} />
 				</div>
 				<div className="mfs-road">

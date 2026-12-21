@@ -143,6 +143,9 @@ function Checkout() {
 				buttonLogoUrl: `${window.location.origin}/escrosafe-logo.png`,
 				sessionApiUrl: SECUREPAY_SESSION_API_URL,
 				configApiUrl: SECUREPAY_BUTTON_CONFIG_URL,
+				demoPayment: import.meta.env.VITE_DEMO_PAYMENT === '1',
+				// Order details are already on this page: start the payment QR now, not after the click.
+				prewarm: true,
 				target: host,
 			})
 		}

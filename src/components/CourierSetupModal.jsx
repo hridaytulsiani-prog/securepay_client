@@ -1,3 +1,4 @@
+import ErrorToast from './ErrorToast'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCourierPreferences, getMerchantKyc, saveCourierPreferences, updateMerchantKyc } from '../api/merchant'
@@ -398,7 +399,7 @@ function CourierSetupModal() {
 					</fieldset>
 				)}
 
-				{error && <p className="courier-setup-error" role="alert">{error}</p>}
+				<ErrorToast message={error} onClose={() => setError('')} />
 				<div className="courier-setup-footer">
 					<p>Your choices are saved to your merchant account.</p>
 					<button type="submit" className="primary-button" disabled={saving}>
@@ -432,7 +433,8 @@ function CourierSetupModal() {
 				</div>
 				<div className="courier-setup-footer">
 					<button type="button" className="secondary-button" onClick={() => setStepIndex(2)}>Back</button>
-					{error ? <p className="courier-setup-error" role="alert">{error}</p> : <p>The browser extension is optional and can be installed later.</p>}
+					<p>The browser extension is optional and can be installed later.</p>
+					<ErrorToast message={error} onClose={() => setError('')} />
 					<button type="button" className="primary-button" onClick={finishOnboarding} disabled={saving}>{saving ? 'Finishing...' : 'Finish onboarding'}</button>
 				</div>
 			</div>
@@ -445,6 +447,7 @@ function CourierSetupModal() {
 			manual: 'You will get a short snippet to paste on your website. The Pay with EscroSafe button then appears where you place it.',
 			wordpress: 'You will get the EscroSafe plugin for WordPress. Install it, then add a shortcode where the Pay with EscroSafe button should appear.',
 			woocommerce: 'You will get the EscroSafe plugin for WooCommerce. Install it and Pay with EscroSafe is added to your checkout automatically.',
+			shopify: 'You will get a Pay button link plus a pixel and a webhook. Add them in Shopify and Pay with EscroSafe appears on your Thank You page.',
 		}
 		return (
 			<div>
@@ -493,7 +496,7 @@ function CourierSetupModal() {
 							<label><span>Contact mobile number *</span><input type="tel" required inputMode="numeric" maxLength={10} value={kyc.vendor_contact_num} onChange={(event) => updateKyc('vendor_contact_num', event.target.value.replace(/\D/g, ''))} placeholder="10 digit mobile number" /></label>
 							<label><span>Vendor PAN *</span><input type="text" required maxLength={10} value={kyc.vendor_pan} onChange={(event) => updateKyc('vendor_pan', event.target.value.toUpperCase())} placeholder="ABCDE1234F" /></label>
 							<label className="onboarding-kyc-wide"><span>Registered business address *</span><textarea required rows="2" value={kyc.vendor_contact_address} onChange={(event) => updateKyc('vendor_contact_address', event.target.value)} placeholder="Enter the complete registered business address" /></label>
-							{kycError ? <p className="courier-setup-error" role="alert">{kycError}</p> : null}
+							<ErrorToast message={kycError} onClose={() => setKycError('')} />
 							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setStepIndex(1)}>Back</button><p>Complete all vendor details before adding your settlement account.</p><button type="submit">Continue</button></div>
 						</div>
 					) : (
@@ -503,9 +506,9 @@ function CourierSetupModal() {
 							<label><span>IFSC code *</span><input type="text" required maxLength={11} value={kyc.ifsc_code} onChange={(event) => updateKyc('ifsc_code', event.target.value.toUpperCase())} placeholder="ABCD0123456" /></label>
 							<label><span>Bank name *</span><input type="text" required value={kyc.bank_name} onChange={(event) => updateKyc('bank_name', event.target.value)} placeholder="Bank name" /></label>
 							<label><span>Bank branch (optional)</span><input type="text" value={kyc.bank_branch} onChange={(event) => updateKyc('bank_branch', event.target.value)} placeholder="Bank branch" /></label>
-							<label className="settings-kyc-consent"><input type="checkbox" checked={kyc.activate_bharat_qr} onChange={(event) => updateKyc('activate_bharat_qr', event.target.checked)} /><span>Request a Bharat QR from Omniware</span></label>
-							{kyc.activate_bharat_qr ? <label><span>Aadhaar number required by Omniware for Bharat QR *</span><input type="password" required inputMode="numeric" maxLength={12} autoComplete="off" value={kyc.aadhar_number} onChange={(event) => updateKyc('aadhar_number', event.target.value.replace(/\D/g, ''))} placeholder="12 digit Aadhaar number" /><small>Sent directly to Omniware and not retained by EscroSafe.</small></label> : null}
-							{kycError ? <p className="courier-setup-error" role="alert">{kycError}</p> : null}
+							<label className="settings-kyc-consent"><input type="checkbox" checked={kyc.activate_bharat_qr} onChange={(event) => updateKyc('activate_bharat_qr', event.target.checked)} /><span>Request a Bharat QR</span></label>
+							{kyc.activate_bharat_qr ? <label><span>Aadhaar number required for Bharat QR *</span><input type="password" required inputMode="numeric" maxLength={12} autoComplete="off" value={kyc.aadhar_number} onChange={(event) => updateKyc('aadhar_number', event.target.value.replace(/\D/g, ''))} placeholder="12 digit Aadhaar number" /><small>Used only for verification and not retained by EscroSafe.</small></label> : null}
+							<ErrorToast message={kycError} onClose={() => setKycError('')} />
 							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setKycStep(1)}>Back</button><p>Your bank details are transferred securely and sensitive values are not shown again.</p><button type="submit" disabled={kycSaving}>{kycSaving ? 'Submitting...' : 'Submit KYC and continue'}</button></div>
 						</div>
 					)}

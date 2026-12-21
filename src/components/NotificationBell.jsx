@@ -1,3 +1,4 @@
+import ErrorToast from './ErrorToast'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchMerchantNotifications } from '../api/notifications'
@@ -163,7 +164,7 @@ function NotificationBell() {
 							</button>
 						</div>
 					</div>
-					{error ? <p className="notification-error">{error}</p> : null}
+					<ErrorToast message={error} onClose={() => setError('')} />
 					{notifications.length === 0 ? (
 						<p className="notification-empty">No pending notifications.</p>
 					) : (

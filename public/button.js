@@ -1,7 +1,7 @@
 (function () {
 	'use strict';
 
-	var SDK_VERSION = '0.1.0';
+	var SDK_VERSION = '0.2.0';
 	var STYLE_ID = 'securepay-button-sdk-style';
 	var DEFAULT_CHECKOUT_URL = 'https://merchant.escrosafe.com/checkout';
 	var DEFAULT_SESSION_PATH = '/payments/v1/checkout-sessions/';
@@ -43,6 +43,7 @@
 			'.securepay-button:hover:not(:disabled){background:var(--sp-hover-bg,#e1e6e4);border-color:var(--sp-hover-border,#a9b4b0)}',
 						'.securepay-button:disabled{cursor:not-allowed;opacity:.7;transform:none}',
 			'.securepay-button-text{white-space:nowrap}',
+			'.securepay-button-subtext{display:block;margin-top:2px;color:#5b6f6a;font:500 11px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center}',
 			'.securepay-button-logo{display:block;flex:none;height:34px;width:auto;margin:-9px -7px -9px -11px}',
 			'.securepay-test-badge{display:block;color:#9a6224;font:700 10px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.08em;text-align:center;text-transform:uppercase}',
 			'.securepay-session-tip{display:none;position:absolute;right:0;bottom:calc(100% + 10px);z-index:10000;width:min(320px,calc(100vw - 32px));box-sizing:border-box;padding:11px 12px;border:1px solid rgba(23,61,56,.18);border-radius:8px;background:#f8fbfa;color:#173d38;box-shadow:0 18px 40px rgba(13,31,35,.16);font:500 13px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left}',
@@ -206,6 +207,9 @@
 			session_id: payload.session_id,
 			checkout_url: payload.checkout_url,
 			expires_at: Date.now() + ACTIVE_SESSION_TTL_MS,
+			created_at: Date.now(),
+			fingerprint: payload.fingerprint || '',
+			prewarmed: Boolean(payload.prewarmed),
 		}));
 	}
 
@@ -572,6 +576,7 @@
 					if (!response.ok || !payload.checkout_url) {
 						throw new Error(payload.error || 'EscroSafe could not create checkout session.');
 					}
+					payload.fingerprint = JSON.stringify([snapshot.customer, snapshot.order]);
 					return payload;
 				});
 			});
@@ -704,6 +709,7 @@
 		var sessionApiUrl = String(options.sessionApiUrl || '').trim();
 		var configApiUrl = String(options.configApiUrl || '').trim();
 		var testMode = Boolean(options.testMode);
+		var demoPayment = Boolean(options.demoPayment);
 		var disabled = Boolean(options.disabled);
 		var disabledReason = String(options.disabledReason || 'This payment option is currently unavailable.').trim();
 		var target = options.target || null;
@@ -731,6 +737,29 @@
 			wrapper.style.setProperty('--sp-hover-bg', theme[2]);
 			wrapper.style.setProperty('--sp-hover-border', theme[3]);
 		}
+		var hasExplicitColor = /^#[0-9a-fA-F]{6}$/.test(String(options.buttonColor || '').trim());
+		function applyButtonColor(color) {
+			var clean = normalizeText(color);
+			if (!/^#[0-9a-fA-F]{6}$/.test(clean)) {
+				return;
+			}
+			wrapper.style.setProperty('--sp-bg', clean);
+			wrapper.style.setProperty('--sp-border', clean);
+			wrapper.style.setProperty('--sp-hover-bg', clean);
+			wrapper.style.setProperty('--sp-hover-border', clean);
+		}
+		if (hasExplicitColor) {
+			applyButtonColor(options.buttonColor);
+		}
+
+		var hasExplicitText = String(options.buttonText || '').trim() !== '';
+		var hasExplicitTheme = String(options.buttonTheme || '').trim() !== '';
+		var hasExplicitLogo = String(options.buttonLogoUrl || '').trim() !== '';
+		var hasExplicitSubtext = String(options.buttonSubtext || '').trim() !== '';
+		var hasExplicitTextColor = String(options.buttonTextColor || '').trim() !== '';
+		var hasExplicitSubtextColor = String(options.buttonSubtextColor || '').trim() !== '';
+		var hasExplicitWidth = String(options.buttonWidth || '').trim() !== '';
+		var hasExplicitLogoChoice = String(options.buttonLogo || '').trim() !== '';
 
 		var button = document.createElement('button');
 		button.type = 'button';
@@ -780,6 +809,65 @@
 			logoEl.style.display = logoOk ? '' : 'none';
 		}
 		setLabel('default');
+		function applyTextColor(color) {
+			var clean = normalizeText(color);
+			if (!/^#[0-9a-fA-F]{6}$/.test(clean)) {
+				return;
+			}
+			prefixEl.style.color = clean;
+			suffixEl.style.color = clean;
+		}
+		if (hasExplicitTextColor) {
+			applyTextColor(options.buttonTextColor);
+		}
+		function logoFileUrl(choice) {
+			return getScriptOrigin() + (choice === 'short' ? '/short-logo-new.png' : '/escrosafe-logo.png');
+		}
+		function applyLogoChoice(choice) {
+			var clean = normalizeText(choice).toLowerCase();
+			if (clean !== 'short' && clean !== 'long' && clean !== 'none') {
+				return;
+			}
+			if (clean === 'none') {
+				logoEl.style.display = 'none';
+				logoEl.style.order = '';
+				prefixEl.style.order = '';
+				suffixEl.style.order = '';
+				return;
+			}
+			if (!hasExplicitLogo) {
+				logoEl.src = logoFileUrl(clean);
+			}
+			logoEl.style.display = '';
+			var logoFirst = clean === 'short';
+			logoEl.style.order = logoFirst ? '1' : '';
+			prefixEl.style.order = logoFirst ? '2' : '';
+			suffixEl.style.order = logoFirst ? '3' : '';
+		}
+		function applyWidthChoice(choice) {
+			var clean = normalizeText(choice).toLowerCase();
+			if (clean === 'compact') {
+				wrapper.style.width = 'auto';
+				wrapper.style.minWidth = '0';
+				return;
+			}
+			var pixels = /^(\d+)px$/.exec(clean);
+			if (pixels && +pixels[1] >= 200 && +pixels[1] <= 800) {
+				wrapper.style.width = pixels[1] + 'px';
+				wrapper.style.maxWidth = '100%';
+				wrapper.style.minWidth = '0';
+				return;
+			}
+			wrapper.style.width = '';
+			wrapper.style.maxWidth = '';
+			wrapper.style.minWidth = '';
+		}
+		if (hasExplicitLogoChoice) {
+			applyLogoChoice(options.buttonLogo);
+		}
+		if (hasExplicitWidth) {
+			applyWidthChoice(options.buttonWidth);
+		}
 		button.disabled = disabled;
 		if (disabled) {
 			button.title = disabledReason;
@@ -795,7 +883,9 @@
 			var snapshot = collectCheckoutSnapshot({});
 			var storageMerchantKey = testMode ? merchantKey + ':test' : merchantKey;
 			currentStorageKey = activeSessionStorageKey(storageMerchantKey, snapshot.order.order_id);
-			return readActiveSession(currentStorageKey) || readActiveSessionForPage(storageMerchantKey);
+			// Exact order only: never fall back to another order's session,
+			// or a new order would reopen the previous order's checkout.
+			return readActiveSession(currentStorageKey);
 		}
 
 		function resetButtonState() {
@@ -815,13 +905,101 @@
 			wrapper.classList.remove('is-session-active');
 		}
 
-		function startCheckout() {
+		function submitPaymentForm(actionUrl, fields) {
+		var form = document.createElement('form');
+		form.method = 'POST';
+		form.action = actionUrl;
+		Object.keys(fields || {}).forEach(function (name) {
+			var input = document.createElement('input');
+			input.type = 'hidden';
+			input.name = name;
+			var value = fields[name];
+			input.value = value === null || value === undefined ? '' : String(value);
+			form.appendChild(input);
+		});
+		document.body.appendChild(form);
+		form.submit();
+	}
+
+	// Dummy flow only on explicit opt-in (data-demo-payment="true" on the
+	// snippet or ?demo=1 in the page URL). Otherwise return null so
+	// goDirectPayment uses the real checkout_url (Omniware intent flow).
+	function demoPaymentUrl(sessionId, demoPayment) {
+		if (!sessionId) {
+			return null;
+		}
+		var optedIn = demoPayment || (/[?&]demo=1($|&)/.test(window.location.search));
+		if (!optedIn) {
+			return null;
+		}
+		return getScriptOrigin() + '/demo/payment/upi?session_id=' + encodeURIComponent(sessionId);
+	}
+
+	function goDirectPayment(sessionApiUrl, sessionId, fallbackUrl, demoPayment) {
+		var demoUrl = demoPaymentUrl(sessionId, demoPayment);
+		if (demoUrl) {
+			window.location.href = demoUrl;
+			return;
+		}
+		if (fallbackUrl) {
+			window.location.href = fallbackUrl;
+			return;
+		}
+		button.disabled = true;
+		setLabel('opening');
+		startDirectPayment(buildSessionApiUrl(sessionApiUrl), sessionId).then(function (paymentUrl) {
+			if (paymentUrl) {
+				window.location.href = paymentUrl;
+			}
+		}).catch(function () {
+			button.disabled = false;
+			setLabel('default');
+		});
+	}
+
+	function startDirectPayment(resolvedSessionApiUrl, sessionId) {
+		var url = String(resolvedSessionApiUrl).replace(/\/+$/, '')
+			+ '/' + encodeURIComponent(sessionId) + '/payment/';
+		return fetch(url, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'ngrok-skip-browser-warning': 'true',
+			},
+			body: '{}',
+		}).then(function (response) {
+			return response.json().catch(function () {
+				return {};
+			}).then(function (body) {
+				if (!response.ok) {
+					throw new Error((body && (body.error || body.message)) || 'EscroSafe could not start the payment.');
+				}
+				if (body && body.payment_form_url && body.payment_form_fields) {
+					submitPaymentForm(body.payment_form_url, body.payment_form_fields);
+					return null;
+				}
+				if (!body || !body.payment_url) {
+					throw new Error((body && (body.error || body.message)) || 'EscroSafe could not start the payment.');
+				}
+				return body.payment_url;
+			});
+		});
+	}
+
+	function startCheckout() {
 			if (disabled) {
 				window.alert(disabledReason);
 				return;
 			}
 			// A session for this order is already running: go back to it instead of creating a new one.
 			var activeSession = getActiveSessionForCurrentOrder();
+			if (activeSession && activeSession.prewarmed && !isPrewarmedSessionUsable(activeSession)) {
+				activeSession = null;
+			}
+			if (activeSession && activeSession.session_id) {
+				goDirectPayment(sessionApiUrl, activeSession.session_id, activeSession.checkout_url, demoPayment);
+				return;
+			}
 			if (activeSession && activeSession.checkout_url) {
 				window.location.href = activeSession.checkout_url;
 				return;
@@ -847,7 +1025,11 @@
 				window.dispatchEvent(new CustomEvent('securepay:session-created', {
 					detail: payload,
 				}));
-				window.location.href = payload.checkout_url;
+				if (testMode) {
+					window.location.href = payload.checkout_url;
+					return;
+				}
+				goDirectPayment(sessionApiUrl, payload.session_id, payload.checkout_url, demoPayment);
 			}).catch(function (error) {
 				if (window.console && window.console.error) {
 					window.console.error(error);
@@ -868,6 +1050,60 @@
 					},
 				}));
 			});
+		}
+
+		// Optional pre-warm (data: options.prewarm): when the order details are already on the
+		// page, create the checkout session right away. The server starts the payment QR as
+		// soon as the session exists, so by the time the buyer clicks, the QR is usually ready.
+		var PREWARM_MAX_AGE_MS = 3 * 60 * 1000;
+		var prewarmMapping = null;
+		var prewarmInFlight = false;
+
+		function isPrewarmedSessionUsable(session) {
+			if (Date.now() - Number(session.created_at || 0) > PREWARM_MAX_AGE_MS) {
+				return false;
+			}
+			// The buyer may have edited the address or details since: only reuse an identical order.
+			var snap = collectCheckoutSnapshot(prewarmMapping || {});
+			return session.fingerprint === JSON.stringify([snap.customer, snap.order]);
+		}
+
+		function prewarmSession(attempt) {
+			if (!options.prewarm || disabled || testMode || prewarmInFlight) {
+				return;
+			}
+			var existing = getActiveSessionForCurrentOrder();
+			if (existing && (!existing.prewarmed || isPrewarmedSessionUsable(existing))) {
+				return;
+			}
+			prewarmInFlight = true;
+			fetchButtonConfig({ merchantKey: merchantKey, configApiUrl: configApiUrl }).then(function (config) {
+				prewarmMapping = (config && config.checkout_field_mapping) || {};
+				var snap = collectCheckoutSnapshot(prewarmMapping);
+				if (missingRequiredFields(snap).length) {
+					if (attempt < 3) {
+						window.setTimeout(function () { prewarmSession(attempt + 1); }, 1500);
+					}
+					return null;
+				}
+				return createCheckoutSession({
+					merchantKey: merchantKey,
+					sessionApiUrl: sessionApiUrl,
+					configApiUrl: configApiUrl,
+					testMode: testMode,
+				}).then(function (payload) {
+					payload.prewarmed = true;
+					saveActiveSession(currentStorageKey, payload);
+				});
+			}).catch(function () {
+				// Silent: the normal click path creates the session if this did not.
+			}).then(function () {
+				prewarmInFlight = false;
+			});
+		}
+
+		if (options.prewarm) {
+			window.setTimeout(function () { prewarmSession(0); }, 0);
 		}
 
 		button.addEventListener('click', function () {
@@ -893,6 +1129,83 @@
 		};
 
 		wrapper.appendChild(button);
+		var subtextEl = document.createElement('span');
+		subtextEl.className = 'securepay-button-subtext';
+		subtextEl.style.display = 'none';
+		wrapper.appendChild(subtextEl);
+
+		function applySubtext(text) {
+			var clean = normalizeText(text);
+			if (!clean) {
+				subtextEl.style.display = 'none';
+				subtextEl.textContent = '';
+				return;
+			}
+			subtextEl.textContent = clean;
+			subtextEl.style.display = '';
+		}
+
+		function applySubtextColor(color) {
+			var clean = normalizeText(color);
+			subtextEl.style.color = /^#[0-9a-fA-F]{6}$/.test(clean) ? clean : '';
+		}
+		if (hasExplicitSubtextColor) {
+			applySubtextColor(options.buttonSubtextColor);
+		}
+
+		if (hasExplicitSubtext) {
+			applySubtext(options.buttonSubtext);
+		}
+
+		// Server brand kit: explicit snippet attributes always win; otherwise
+		// fall back to the merchant's dashboard branding (or the defaults).
+		fetchButtonConfig({
+			merchantKey: merchantKey,
+			configApiUrl: configApiUrl,
+		}).then(function (config) {
+			if (!config || !config.ok) {
+				return;
+			}
+			var serverText = normalizeText(config.button_text);
+			if (!hasExplicitText && serverText) {
+				baseText = serverText.replace(/\s*EscroSafe\s*$/i, '').trim() || serverText;
+				setLabel(currentState);
+			}
+			var serverColor = normalizeText(config.button_color);
+			if (!hasExplicitTheme && !hasExplicitColor && /^#[0-9a-fA-F]{6}$/.test(serverColor)) {
+				wrapper.style.setProperty('--sp-bg', serverColor);
+				wrapper.style.setProperty('--sp-border', serverColor);
+				wrapper.style.setProperty('--sp-hover-bg', serverColor);
+				wrapper.style.setProperty('--sp-hover-border', serverColor);
+			}
+			var serverLogo = normalizeText(config.button_icon_url);
+			if (!hasExplicitLogo && serverLogo) {
+				logoEl.src = serverLogo;
+			}
+			if (!hasExplicitSubtext) {
+				applySubtext(config.button_subtext);
+			}
+			if (!hasExplicitSubtextColor) {
+				applySubtextColor(config.button_subtext_color);
+			}
+			if (!hasExplicitLogoChoice) {
+				applyLogoChoice(config.button_logo);
+			}
+			if (!hasExplicitWidth) {
+				applyWidthChoice(config.button_width);
+			}
+			var serverTextColor = normalizeText(config.button_text_color);
+			if (!hasExplicitTextColor) {
+				if (/^#[0-9a-fA-F]{6}$/.test(serverTextColor)) {
+					applyTextColor(serverTextColor);
+				} else {
+					prefixEl.style.color = '';
+					suffixEl.style.color = '';
+				}
+			}
+		}).catch(function () {
+		});
+
 		if (testMode) {
 			var testBadge = document.createElement('small');
 			testBadge.className = 'securepay-test-badge';
@@ -924,12 +1237,19 @@
 		var button = mountSecurePayButton({
 			merchantKey: script.getAttribute('data-merchant-key'),
 			buttonText: script.getAttribute('data-button-text'),
+			buttonSubtext: script.getAttribute('data-button-subtext'),
+			buttonSubtextColor: script.getAttribute('data-button-subtext-color'),
+			buttonWidth: script.getAttribute('data-button-width'),
+			buttonLogo: script.getAttribute('data-button-logo'),
+			buttonTextColor: script.getAttribute('data-button-text-color'),
 			buttonLogoUrl: script.getAttribute('data-button-logo-url'),
 			buttonTheme: script.getAttribute('data-button-theme'),
+			buttonColor: script.getAttribute('data-button-color'),
 			checkoutUrl: script.getAttribute('data-checkout-url'),
 			sessionApiUrl: script.getAttribute('data-session-api-url'),
 			configApiUrl: script.getAttribute('data-config-api-url'),
 			testMode: script.getAttribute('data-test-mode') === 'true',
+			demoPayment: script.getAttribute('data-demo-payment') === 'true',
 			target: target,
 		});
 

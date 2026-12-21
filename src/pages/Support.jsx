@@ -1,6 +1,7 @@
 // Merchant "Support" page: the issues this merchant has raised with EscroSafe, in a table. "Orders" opens the
 // list of orders in an issue; "Details" opens the chat with the EscroSafe team about it. New issues are raised
 // from here (orders ticked from the merchant's own list) or from the Dashboard (orders ticked in the table).
+import ErrorToast from '../components/ErrorToast'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getMyIssues } from '../api/issues'
@@ -99,7 +100,7 @@ function Support() {
 			</div>
 
 			<div className="card table-card support-card">
-				{error ? <p className="message error">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
 
 				<div className="support-list-head">
 					<h3>

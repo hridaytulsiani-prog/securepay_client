@@ -90,7 +90,7 @@ function ProtectedRoute() {
 	return (
 		<div className="app-layout">
 			<Navbar />
-			<main className="page-shell">
+			<main className="page-shell" id="main-content" tabIndex={-1}>
 				<Outlet />
 			</main>
 		</div>
@@ -98,4 +98,3 @@ function ProtectedRoute() {
 }
 
 export default ProtectedRoute
-

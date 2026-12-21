@@ -1,0 +1,289 @@
+/* Clickable order cells: Order ID / AWB / customer open the merchant order report. */
+.order-link {
+  color: #101828;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.order-link:hover {
+  color: #101828;
+  text-decoration: none;
+  background: #eef2f7;
+  border-radius: 4px;
+}
+
+/* Merchant order report page (/orders/:orderId). */
+.order-report-page .order-report-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.order-report-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.order-report-tiles .oc-tile {
+  background: #fff;
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The shared courier logo box is fixed 132px wide, so it overflows these
+   narrow tiles — shrink it to the tile instead. */
+.order-report-tiles .courier-logo-cell,
+.order-report-tiles .courier-logo-fallback,
+.order-report-tiles .courier-logo-empty {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.32rem 0.4rem;
+}
+
+.order-report-tiles .courier-logo-cell img {
+  width: 100%;
+  max-width: 108px;
+  height: 28px;
+}
+
+.order-report-tiles .oc-tile > strong {
+  overflow-wrap: anywhere;
+}
+
+.mail-body {
+  white-space: pre-line;
+}
+
+.order-report-tiles .oc-tile > span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #667085;
+}
+
+.order-report-tiles .oc-tile > strong {
+  font-size: 0.95rem;
+  color: #101828;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.status-pill.status-success {
+  background: #def3e6;
+  color: #1e7d4f;
+  border: 1px solid #bfe3cd;
+}
+
+.status-pill.status-failed {
+  background: #fde7e7;
+  color: #b42318;
+  border: 1px solid #f5c6c6;
+}
+
+.status-pill.status-pending {
+  background: #fff4d6;
+  color: #8a6d1b;
+  border: 1px solid #f0dfae;
+}
+
+.order-flow-card {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+}
+
+.order-flow-card h3 {
+  margin: 0 0 0.75rem;
+}
+
+.order-flow-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.order-flow-step {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  background: #f8fafc;
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+}
+
+.order-flow-step > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.order-flow-step > div > span {
+  font-size: 0.85rem;
+  color: #475467;
+}
+
+.order-flow-dot {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: #e3e8ef;
+  color: #344054;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.order-flow-step.is-ok .order-flow-dot {
+  background: #def3e6;
+  color: #1e7d4f;
+}
+
+.order-flow-step.is-warn {
+  border-color: #f0dfae;
+  background: #fffdf3;
+}
+
+.order-flow-step.is-warn .order-flow-dot {
+  background: #fff4d6;
+  color: #8a6d1b;
+}
+
+.ir-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.ir-col-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.ir-ticket {
+  background: #fff;
+  border: 1px solid #e3e8ef;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+}
+
+.ir-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ir-ticket-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ir-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #175cd3;
+  border: 1px solid #d1e0ff;
+}
+
+.ir-ticket-who {
+  font-weight: 600;
+  margin: 0.25rem 0;
+}
+
+.ir-ticket-issue {
+  font-weight: 600;
+  margin: 0.25rem 0;
+}
+
+.ir-ticket-quote {
+  background: #f8fafc;
+  border-left: 3px solid #d1e0ff;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0 8px 8px 0;
+  margin: 0.5rem 0;
+}
+
+.open-chat-row {
+  margin: 0.6rem 0 0;
+}
+
+.oc-return-title {
+  margin: 1rem 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.ir-ticket-item + .ir-ticket-item {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed #e3e8ef;
+}
+
+.sr-block {
+  margin-top: 0.9rem;
+}
+
+.sr-block h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #667085;
+}
+
+.sr-empty {
+  color: #667085;
+  margin: 0.5rem 0;
+}
+
+.ir-quote {
+  background: #f8fafc;
+  border: 1px solid #e3e8ef;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.ir-quote footer {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: #667085;
+}
+
+@media (max-width: 900px) {
+  .order-report-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

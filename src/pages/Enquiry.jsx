@@ -2,6 +2,7 @@
 // notification link (order_id + sig in the URL — see tracking.signing).
 // Progress is saved to localStorage per order_id so a customer who closes
 // the tab partway through picks up where they left off on the same link.
+import ErrorToast from '../components/ErrorToast'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { submitEnquiry } from '../api/enquiry'
@@ -141,7 +142,7 @@ function Enquiry() {
 		const lines = []
 
 		if (answers.receiptStatus === 'wrong_order') {
-			lines.push('Customer received the wrong order.')
+		lines.push('Customer received the wrong order and requests a return.');
 			lines.push(`Unboxing video provided: ${answers.unboxingVideo ? 'Yes' : 'No'}`)
 		} else if (answers.receiptStatus === 'not_received') {
 			lines.push('Customer did not receive the order.')
@@ -181,7 +182,7 @@ function Enquiry() {
 			})
 			clearDraft(orderId)
 			setStep(STEP.THANK_YOU)
-			setSuccess('Your enquiry was submitted. Our team will arrange a call with you shortly.')
+			setSuccess(answers.receiptStatus === 'wrong_order' ? 'Your return request was sent to the merchant. They will arrange the pickup.' : 'Your enquiry was submitted. Our team will arrange a call with you shortly.');
 		} catch (submitError) {
 			setError(submitError.message || 'Unable to submit enquiry.')
 		} finally {
@@ -275,18 +276,22 @@ function Enquiry() {
 						value={answers.unboxingVideo}
 						onPrevious={() => goTo(STEP.RECEIVED)}
 						onAnswer={(value) => setAnswers((previous) => ({ ...previous, unboxingVideo: value }))}
-						onNext={() => goTo(answers.unboxingVideo ? STEP.UPLOAD : STEP.REVIEW)}
+				onNext={() => goTo(STEP.UPLOAD)}
 					/>
 				)
 
-			case STEP.UPLOAD:
+			case STEP.UPLOAD: {
 				return (
 					<div className="enquiry-step">
-						<p className="enquiry-question">Upload your unboxing video (required)</p>
-						<p className="enquiry-step-help">Add a photo or video that clearly shows the package opening.</p>
+						<p className="enquiry-question">Upload photos or a video (required)</p>
+						<p className="enquiry-step-help">Add a photo or video that clearly shows the package and what you received.</p>
 						<label className={`enquiry-upload ${evidenceFile ? 'has-file' : ''}`}>
 							<input type="file" accept="image/*,video/*" required onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)} />
 							<span>{evidenceFile ? evidenceFile.name : 'Choose photo or video'}</span>
+							<svg className="enquiry-upload-icon" viewBox="0 0 24 24" aria-hidden="true">
+							  <path d="M7 18.5a4 4 0 0 1-.88-7.9 5.5 5.5 0 0 1 10.74-1.28A4.5 4.5 0 0 1 17.5 18.5H7Z" />
+							  <path d="M12 12.5v5m0-5L9.5 15m2.5-2.5 2.5 2.5" />
+							</svg>
 							<small>{evidenceFile ? 'File selected successfully' : 'Tap to browse your device'}</small>
 						</label>
 						<div className="enquiry-actions">
@@ -297,13 +302,14 @@ function Enquiry() {
 						</div>
 					</div>
 				)
+			}
 
 			case STEP.REVIEW:
 				return (
 					<div className="enquiry-step">
 						<p className="enquiry-question">Review and submit</p>
 						<p className="enquiry-step-help">Add anything that may help our support team understand the issue.</p>
-						<label className="enquiry-field-label" htmlFor="enquiryMessage">Additional details <span>Optional</span></label>
+						<label className="enquiry-field-label" htmlFor="enquiryMessage">Additional details</label>
 						<textarea
 							id="enquiryMessage"
 							value={additionalMessage}
@@ -315,17 +321,17 @@ function Enquiry() {
 							<input type="checkbox" checked={hasConsent} onChange={(event) => setHasConsent(event.target.checked)} />
 							<span>I confirm that the information provided is accurate and consent to EscroSafe using these details and any uploaded evidence to investigate and resolve this order issue.</span>
 						</label>
-						{error ? <p className="message error">{error}</p> : null}
+						<ErrorToast message={error} onClose={() => setError('')} />
 						<div className="enquiry-actions">
 							<button
 								className="enquiry-previous-action"
 								type="button"
-								onClick={() => goTo(answers.receiptStatus === 'wrong_order' ? (answers.unboxingVideo ? STEP.UPLOAD : STEP.UNBOXING_VIDEO) : STEP.OTP_SHARED)}
+						onClick={() => goTo(answers.receiptStatus === 'wrong_order' ? STEP.UPLOAD : STEP.OTP_SHARED)}
 							>
 								← Previous
 							</button>
 							<button className="enquiry-primary-action" type="button" onClick={handleSubmit} disabled={isSubmitting || !hasConsent}>
-								{isSubmitting ? 'Submitting...' : 'Submit'}
+					{isSubmitting ? 'Submitting...' : answers.receiptStatus === 'wrong_order' ? 'Request Return' : 'Submit'}
 							</button>
 						</div>
 					</div>

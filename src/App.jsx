@@ -13,8 +13,9 @@ import CourierSettings from './pages/CourierSettings'
 import Support from './pages/Support'
 import CustomerIssues from './pages/CustomerIssues'
 import Notifications from './pages/Notifications'
-import CreateOrder from './pages/CreateOrder'
-import Cart from './pages/Cart'
+// Hidden: the order flow now lives in the separate merchant-store/ app.
+// import CreateOrder from './pages/CreateOrder'
+// import Cart from './pages/Cart'
 import LandingPage from './pages/LandingPage'
 import CustomerTrust from './pages/CustomerTrust'
 import ReportIssue from './pages/ReportIssue'
@@ -23,16 +24,21 @@ import Documentation from './pages/Documentation'
 import Terms from './pages/Terms'
 import CustomerTerms from './pages/CustomerTerms'
 import PaymentResult from './pages/PaymentResult'
+import OrderReport from './pages/OrderReport'
+import DemoPayment from './pages/DemoPayment'
+import DemoPaymentQr from './pages/DemoPaymentQr'
+import DemoPaymentSuccess from './pages/DemoPaymentSuccess'
 import { checkMerchantSession } from './api/auth'
-import { AUTH_IDLE_TIMEOUT_MS, clearAuthSession, isAuthenticated, refreshAuthSessionCookie } from './utils/storage'
+import { clearAuthSession, isAuthenticated } from './utils/storage'
 import './App.css'
+import './orderReport.css'
 
 function App() {
   const navigate = useNavigate()
   // isAuthenticated() reads a cookie directly rather than React state, so
   // authTick exists purely to force a re-render (and re-read of that cookie)
   // whenever storage.js's 'securepay-auth-changed' event fires.
-  const [authTick, setAuthTick] = useState(0)
+  const [, setAuthTick] = useState(0)
   const [restriction, setRestriction] = useState(null)
   const authed = isAuthenticated()
 
@@ -47,41 +53,6 @@ function App() {
     window.removeEventListener('securepay-auth-changed', handleAuthChange)
   }
   }, [])
-
-  // Auto-logout on inactivity: any of these events resets the timer, and
-  // letting it run out clears the session and bounces to /login — mirrors
-  // the backend's own short-lived (TOKEN_TTL_SECONDS) session tokens.
-  useEffect(() => {
-  if (!authed) {
-    return undefined
-  }
-
-  const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart']
-  let idleTimerId = window.setTimeout(() => {
-    clearAuthSession()
-    navigate('/login', { replace: true })
-  }, AUTH_IDLE_TIMEOUT_MS)
-
-  const resetIdleTimer = () => {
-    refreshAuthSessionCookie()
-    window.clearTimeout(idleTimerId)
-    idleTimerId = window.setTimeout(() => {
-      clearAuthSession()
-      navigate('/login', { replace: true })
-    }, AUTH_IDLE_TIMEOUT_MS)
-  }
-
-  activityEvents.forEach((eventName) => {
-    window.addEventListener(eventName, resetIdleTimer)
-  })
-
-  return () => {
-    window.clearTimeout(idleTimerId)
-    activityEvents.forEach((eventName) => {
-      window.removeEventListener(eventName, resetIdleTimer)
-    })
-  }
-  }, [authTick, authed, navigate])
 
   // Keep every open device synchronized with access decisions made by an
   // administrator. Protected API calls also enforce this on the server.
@@ -146,14 +117,19 @@ function App() {
       <Route path="/enquiry" element={<Enquiry />} />
       <Route path="/customer" element={<CustomerTrust />} />
       <Route path="/report-issue" element={<ReportIssue />} />
-      <Route path="/docs" element={<Documentation />} />
+      <Route path="/docs/:page?" element={<Documentation />} />
       <Route path="/checkout" element={<CheckoutRoute />} />
       <Route path="/checkout/payment-result" element={<PaymentResult />} />
+      {/* Dummy Omniware-style pages for screen recordings only. */}
+      <Route path="/demo/payment" element={<DemoPayment />} />
+      <Route path="/demo/payment/upi" element={<DemoPaymentQr />} />
+      <Route path="/demo/payment/success" element={<DemoPaymentSuccess />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/create-order" element={<CreateOrder />} />
-        <Route path="/cart" element={<Cart />} />
+        {/* Hidden: the order flow now lives in the separate merchant-store/ app. */}
+        {/* <Route path="/create-order" element={<CreateOrder />} /> */}
+        {/* <Route path="/cart" element={<Cart />} /> */}
         {/* Enquiries is hidden for now; restore this route when the section is needed again. */}
         {/* <Route path="/enquiries" element={<EnquiryDashboard />} /> */}
         <Route path="/track-order" element={<TrackOrder />} />
@@ -161,6 +137,7 @@ function App() {
         <Route path="/settings" element={<CourierSettings />} />
         <Route path="/support" element={<Support />} />
         <Route path="/customer-issues" element={<CustomerIssues />} />
+        <Route path="/orders/:orderId" element={<OrderReport />} />
         <Route path="/notifications" element={<Notifications />} />
       </Route>
 

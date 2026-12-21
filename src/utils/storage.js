@@ -6,16 +6,14 @@
 const TOKEN_KEY = 'securepay_token'
 const USER_KEY = 'securepay_user'
 const AUTH_NOTICE_KEY = 'securepay_auth_notice'
-export const AUTH_IDLE_TIMEOUT_MS = 10 * 60 * 1000
 
 function emitAuthChange() {
 	window.dispatchEvent(new Event('securepay-auth-changed'))
 }
 
-function setCookie(name, value, maxAgeSeconds) {
-	const encodedValue = encodeURIComponent(value)
-	const maxAge = typeof maxAgeSeconds === 'number' ? `; Max-Age=${maxAgeSeconds}` : ''
-	document.cookie = `${name}=${encodedValue}; Path=/; SameSite=Lax${maxAge}`
+// No Max-Age: the browser keeps this cookie until it is closed or the merchant logs out.
+function setCookie(name, value) {
+	document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; SameSite=Lax`
 }
 
 function getCookie(name) {
@@ -35,7 +33,7 @@ function deleteCookie(name) {
 
 export function setAuthSession(token, user) {
 	if (token) {
-		setCookie(TOKEN_KEY, token, AUTH_IDLE_TIMEOUT_MS / 1000)
+		setCookie(TOKEN_KEY, token)
 	}
 
 	if (user) {
@@ -52,7 +50,7 @@ export function getToken() {
 export function refreshAuthSessionCookie() {
 	const token = getToken()
 	if (token) {
-		setCookie(TOKEN_KEY, token, AUTH_IDLE_TIMEOUT_MS / 1000)
+		setCookie(TOKEN_KEY, token)
 	}
 }
 

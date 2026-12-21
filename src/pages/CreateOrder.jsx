@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { STORE_PRODUCTS, formatInr, renderStars, handleImgError } from '../constants/storeProducts'
 import { useCart } from '../utils/cart'
 import { clearOrderDraft } from '../utils/orderDraft'
@@ -7,6 +7,8 @@ import StoreStepper from '../components/StoreStepper'
 
 function CreateOrder() {
 	const { cartLines, cartCount, cartTotal, qtyOf, changeQty } = useCart()
+	const [searchParams] = useSearchParams()
+	const paidOrderId = searchParams.get('payment_status') === 'success' ? searchParams.get('order_id') : ''
 
 	// Browsing the shop starts a new order, so earlier customer details are dropped.
 	useEffect(() => {
@@ -18,6 +20,11 @@ function CreateOrder() {
 			<div className="so-layout">
 				<div className="so-main">
 					<div className="so-panel">
+						{paidOrderId ? (
+							<p className="so-order-success" role="status">
+								Payment successful for order <strong>{paidOrderId}</strong>. Your order is confirmed and visible on your dashboard.
+							</p>
+						) : null}
 						<div className="so-head">
 							<h2>Create your order</h2>
 							<span>{STORE_PRODUCTS.length} products available</span>

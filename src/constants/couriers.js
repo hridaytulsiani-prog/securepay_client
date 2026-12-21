@@ -6,6 +6,7 @@ export const COURIERS = [
 	{ key: 'shadowfax', label: 'Shadowfax' },
 	{ key: 'shiprocket', label: 'Shiprocket' },
 	{ key: 'xpressbees', label: 'Xpressbees' },
+	{ key: 'sequel', label: 'Sequel' },
 ]
 
 export const BLUE_DART_PLANS = [
