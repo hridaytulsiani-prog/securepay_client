@@ -5,12 +5,16 @@
 // backend never returns a token/user on signup, so the `result?.token`
 // branch below is currently unreachable — it always falls through to
 // navigate('/login').
+import ErrorToast from '../components/ErrorToast'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { sendRegisterOtp, verifyRegisterOtp } from '../api/auth'
 import escrosafeLogo from '../assets/escrosafe-logo.png'
-import Terms from './Terms'
+import TermsModal from '../components/TermsModal'
+import Toast from '../components/Toast'
 import { isAuthenticated } from '../utils/storage'
+
+const NO_TOAST = { title: '', message: '', tone: 'error' }
 
 function Register() {
 	const navigate = useNavigate()
@@ -24,7 +28,7 @@ function Register() {
 	const [isSubmitting, setIsSubmitting] = useState(false)
 	const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
 	const [error, setError] = useState('')
-	const [toastMessage, setToastMessage] = useState('')
+	const [toast, setToast] = useState(NO_TOAST)
 	const [showOtpModal, setShowOtpModal] = useState(false)
 	const [showTermsModal, setShowTermsModal] = useState(false)
 	const [otpCode, setOtpCode] = useState('')
@@ -33,18 +37,18 @@ function Register() {
 	const otpRefs = useRef([])
 
 	useEffect(() => {
-		if (!toastMessage) {
+		if (!toast.message) {
 			return undefined
 		}
 
 		const toastTimerId = window.setTimeout(() => {
-			setToastMessage('')
-		}, 3600)
+			setToast(NO_TOAST)
+		}, 5000)
 
 		return () => {
 			window.clearTimeout(toastTimerId)
 		}
-	}, [toastMessage])
+	}, [toast])
 
 	useEffect(() => {
 		if (!resendSeconds) {
@@ -64,11 +68,8 @@ function Register() {
 		return <Navigate to="/dashboard" replace />
 	}
 
-	const showToast = (message) => {
-		setToastMessage('')
-		window.setTimeout(() => {
-			setToastMessage(message)
-		}, 0)
+	const showToast = (title, message, tone = 'error') => {
+		setToast({ title, message, tone })
 	}
 
 	const setOtpDigit = (index, rawValue) => {
@@ -120,7 +121,7 @@ function Register() {
 		setError('')
 
 		if (!acceptedTerms) {
-			showToast('Please accept our Terms and Conditions to create your merchant account.')
+			showToast('Terms not accepted', 'Accept the Terms and Conditions to create your account.')
 			return
 		}
 
@@ -155,7 +156,7 @@ function Register() {
 			setOtpCode('')
 			setShowOtpModal(true)
 			setResendSeconds(result?.resend_after || 45)
-			showToast(`Verification code sent to ${normalizedEmail}.`)
+			showToast('Code sent', `Check ${normalizedEmail} for your verification code.`, 'success')
 		} catch (registerError) {
 			setError(registerError.message || 'Unable to send verification code.')
 		} finally {
@@ -204,7 +205,7 @@ function Register() {
 			const result = await sendRegisterOtp(pendingRegistration)
 			setOtpCode('')
 			setResendSeconds(result?.resend_after || 45)
-			showToast(`New verification code sent to ${pendingRegistration.merchant_email}.`)
+			showToast('New code sent', `Check ${pendingRegistration.merchant_email} for your new code.`, 'success')
 		} catch (resendError) {
 			setError(resendError.message || 'Unable to resend verification code.')
 		} finally {
@@ -226,7 +227,7 @@ function Register() {
 						type="text"
 						value={merchantName}
 						onChange={(event) => setMerchantName(event.target.value)}
-						placeholder="Acme Traders"
+						placeholder="Enter your name"
 						required
 					/>
 				</label>
@@ -238,7 +239,7 @@ function Register() {
 						type="email"
 						value={email}
 						onChange={(event) => setEmail(event.target.value)}
-						placeholder="ops@escrosafe.io"
+						placeholder="name@yourbusiness.com"
 						required
 					/>
 				</label>
@@ -250,7 +251,7 @@ function Register() {
 						type="tel"
 						value={phone}
 						onChange={(event) => setPhone(event.target.value)}
-						placeholder="4334323213"
+						placeholder="10-digit mobile number"
 						required
 					/>
 				</label>
@@ -262,7 +263,7 @@ function Register() {
 						type="text"
 						value={address}
 						onChange={(event) => setAddress(event.target.value)}
-						placeholder="221B Baker Street"
+						placeholder="Shop no., street, city, PIN code"
 						required
 					/>
 				</label>
@@ -275,7 +276,7 @@ function Register() {
 							type={showPassword ? 'text' : 'password'}
 							value={password}
 							onChange={(event) => setPassword(event.target.value)}
-							placeholder="Use at least 8 characters"
+							placeholder="At least 8 characters"
 							minLength={8}
 							autoComplete="new-password"
 							required
@@ -304,7 +305,7 @@ function Register() {
 						onChange={(event) => {
 							setAcceptedTerms(event.target.checked)
 							if (event.target.checked) {
-								setToastMessage('')
+								setToast(NO_TOAST)
 							}
 						}}
 					/>
@@ -316,12 +317,13 @@ function Register() {
 					</span>
 				</label>
 
-				{error ? <p className="message error">{error}</p> : null}
-				{toastMessage ? (
-					<div className="auth-toast auth-toast-error auth-toast-float" role="status" aria-live="polite">
-						{toastMessage}
-					</div>
-				) : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
+				<Toast
+					tone={toast.tone}
+					title={toast.title}
+					message={toast.message}
+					onClose={() => setToast(NO_TOAST)}
+				/>
 
 				<button type="submit" disabled={isSubmitting}>
 					{isSubmitting ? 'Sending code...' : 'Create Merchant'}
@@ -365,7 +367,7 @@ function Register() {
 								))}
 							</div>
 						</div>
-						{error ? <p className="message error">{error}</p> : null}
+						<ErrorToast message={error} onClose={() => setError('')} />
 						<div className="securepay-modal-actions">
 							<button
 								type="button"
@@ -383,26 +385,10 @@ function Register() {
 				</div>
 			) : null}
 			{showTermsModal ? (
-				<div className="securepay-modal-backdrop" role="presentation" onMouseDown={() => setShowTermsModal(false)}>
-					<section className="customer-issue-detail-modal terms-modal" role="dialog" aria-modal="true" aria-labelledby="terms-modal-title" onMouseDown={(event) => event.stopPropagation()}>
-						<div className="issue-modal-head">
-							<div>
-								<span className="customer-issue-modal-kicker">Merchant Terms</span>
-								<h2 id="terms-modal-title">Terms and Conditions</h2>
-							</div>
-							<button type="button" className="issue-modal-close" aria-label="Close terms" onClick={() => setShowTermsModal(false)}>
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-							</button>
-						</div>
-						<div className="terms-modal-body">
-							<Terms />
-						</div>
-						<div className="terms-modal-actions">
-							<button type="button" className="issue-btn" onClick={() => setShowTermsModal(false)}>Close</button>
-							<button type="button" className="issue-btn issue-btn-primary" onClick={() => { setAcceptedTerms(true); setToastMessage(''); setShowTermsModal(false) }}>I accept</button>
-						</div>
-					</section>
-				</div>
+				<TermsModal
+					onClose={() => setShowTermsModal(false)}
+					onAccept={() => { setAcceptedTerms(true); setToast(NO_TOAST); setShowTermsModal(false) }}
+				/>
 			) : null}
 		</section>
 	)

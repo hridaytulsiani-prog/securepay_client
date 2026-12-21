@@ -1,0 +1,44 @@
+.book-call-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 35, 32, 0.45); overflow-y: auto; }
+.book-call-dialog { position: relative; width: min(520px, 100%); max-height: calc(100vh - 2rem); overflow-y: auto; box-sizing: border-box; padding: 1.8rem; border-radius: 12px; background: #ffffff; box-shadow: 0 20px 50px rgba(15, 35, 32, 0.25); }
+.book-call-dialog h2 { margin: 0 0 0.35rem; color: #173d38; font-size: 1.45rem; font-weight: 650; }
+.book-call-lede { margin: 0 0 1.2rem; color: #5a6b68; font-size: 0.92rem; }
+
+/* Close button: just the cross, no fill, no hover colour. */
+.book-call-dialog .book-call-close,
+.book-call-dialog .book-call-close:hover:not(:disabled),
+.book-call-dialog .book-call-close:focus { position: absolute; top: 0.6rem; right: 0.8rem; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #173d38; font-size: 1.7rem; font-weight: 400; line-height: 1; cursor: pointer; }
+.book-call-dialog .book-call-close:hover { color: #000000; }
+
+.book-call-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1rem; }
+.book-call-form label { display: grid; gap: 0.3rem; min-width: 0; color: #173d38; font-size: 0.85rem; font-weight: 600; }
+.book-call-form input { width: 100%; box-sizing: border-box; padding: 0.6rem 0.7rem; border: 1px solid #cbd3d0; border-radius: 6px; background: #ffffff; color: #173d38; font: inherit; font-weight: 400; }
+.book-call-wide { grid-column: 1 / -1; }
+.book-call-form textarea { width: 100%; box-sizing: border-box; padding: 0.6rem 0.7rem; border: 1px solid #cbd3d0; border-radius: 6px; background: #ffffff; color: #173d38; font: inherit; font-weight: 400; resize: vertical; }
+.book-call-form textarea:focus { outline: 0; border-color: #173d38; box-shadow: 0 0 0 3px rgba(23, 61, 56, 0.14); }
+.book-call-form input:focus { outline: 0; border-color: #173d38; box-shadow: 0 0 0 3px rgba(23, 61, 56, 0.14); }
+.book-call-submit { grid-column: 1 / -1; width: 100%; }
+.book-call-status { grid-column: 1 / -1; margin: 0; font-size: 0.88rem; }
+.book-call-status.is-sent { color: #173d38; font-size: 0.95rem; line-height: 1.5; }
+.book-call-status.is-error { color: #b3402a; }
+.book-call-done { display: grid; gap: 1rem; }
+@media (max-width: 560px) { .book-call-form { grid-template-columns: 1fr; } .book-call-dialog { padding: 1.3rem; } }
+
+button.landing-login-link { border: 0; background: transparent; font-family: inherit; cursor: pointer; padding: 0; }
+/* The global "button" style (bold, dark fill, dark hover) must not leak into these landing-page buttons. */
+button.landing-login-link:hover:not(:disabled) { background: transparent; color: #183e38; }
+button.landing-primary-button {
+  min-height: 48px;
+  padding: 0.72rem 1.3rem;
+  border: 1px solid #cbd3d0;
+  border-radius: 7px;
+  background: #eef1f0;
+  color: #173d38;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+button.landing-primary-button:hover:not(:disabled) {
+  background: #e1e6e4;
+  border-color: #a9b4b0;
+  color: #173d38;
+}

@@ -1,11 +1,13 @@
 // Merchant login — calls merchant.v1.create_merchant.LoginMerchant. Only
 // the merchant_email is stashed as the "user" object (setAuthSession's
 // second arg) since that endpoint's response doesn't include a display name.
+import ErrorToast from '../components/ErrorToast'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { loginUser } from '../api/auth'
 import { consumeAuthNotice, isAuthenticated, setAuthSession } from '../utils/storage'
 import escrosafeLogo from '../assets/escrosafe-logo.png'
+import Toast from '../components/Toast'
 
 function Login() {
 	const navigate = useNavigate()
@@ -61,11 +63,11 @@ function Login() {
 
 	return (
 		<section className="auth-page auth-page-login">
-			{toastMessage ? <div className="auth-toast auth-toast-error auth-login-toast" role="alert" aria-live="assertive">{toastMessage}</div> : null}
+			<Toast title="Sign in blocked" message={toastMessage} onClose={() => setToastMessage('')} />
 			<Link className="auth-brand" to="/"><img src={escrosafeLogo} alt="EscroSafe" /></Link>
 			<form className="card form-card" onSubmit={handleSubmit}>
 				<h2>Sign In</h2>
-				<p>Access your EscroSafe shipping console.</p>
+				<p>Use your merchant email and password.</p>
 				{location.state?.message ? <p className="message success">{location.state.message}</p> : null}
 
 				<label htmlFor="email">Merchant Email</label>
@@ -74,7 +76,7 @@ function Login() {
 					type="email"
 					value={email}
 					onChange={(event) => setEmail(event.target.value)}
-					placeholder="merchant@escrosafe.io"
+					placeholder="name@yourbusiness.com"
 					required
 				/>
 
@@ -85,7 +87,7 @@ function Login() {
 						type={showPassword ? 'text' : 'password'}
 						value={password}
 						onChange={(event) => setPassword(event.target.value)}
-						placeholder="••••••••"
+						placeholder="Enter your password"
 						required
 						autoComplete="current-password"
 					/>
@@ -104,7 +106,7 @@ function Login() {
 					</button>
 				</div>
 
-				{error ? <p className="message error">{error}</p> : null}
+				<ErrorToast message={error} onClose={() => setError('')} />
 
 				<button type="submit" disabled={isSubmitting}>
 					{isSubmitting ? 'Signing in...' : 'Sign In'}
