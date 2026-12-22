@@ -24,6 +24,7 @@ import Documentation from './pages/Documentation'
 import Terms from './pages/Terms'
 import CustomerTerms from './pages/CustomerTerms'
 import PaymentResult from './pages/PaymentResult'
+import Privacy from './pages/Privacy'
 import OrderReport from './pages/OrderReport'
 import DemoPayment from './pages/DemoPayment'
 import DemoPaymentQr from './pages/DemoPaymentQr'
@@ -115,6 +116,7 @@ function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/customer-terms" element={<CustomerTerms />} />
       <Route path="/enquiry" element={<Enquiry />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route path="/customer" element={<CustomerTrust />} />
       <Route path="/report-issue" element={<ReportIssue />} />
       <Route path="/docs/:page?" element={<Documentation />} />
