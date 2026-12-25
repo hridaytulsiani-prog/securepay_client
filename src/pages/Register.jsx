@@ -357,6 +357,7 @@ function Register() {
 										type="text"
 										inputMode="numeric"
 										maxLength={1}
+										placeholder="-"
 										value={otpCode[index] || ''}
 										onChange={(event) => setOtpDigit(index, event.target.value)}
 										onKeyDown={(event) => handleOtpKeyDown(index, event)}
@@ -378,7 +379,7 @@ function Register() {
 								{resendSeconds ? `Resend in ${resendSeconds}s` : 'Resend code'}
 							</button>
 							<button type="submit" disabled={isVerifyingOtp}>
-								{isVerifyingOtp ? 'Verifying...' : 'Verify and create account'}
+								{isVerifyingOtp ? 'Verifying...' : 'Verify'}
 							</button>
 						</div>
 					</form>

@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { getCheckoutSessions, getCourierPreferences, getMerchantBranding, getMerchantKyc, getMerchantPolicy, saveCourierPreferences, saveMerchantBranding, saveMerchantPolicy, updateMerchantKyc } from '../api/merchant'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { getCheckoutSessions, getCourierPreferences, getMerchantBranding, getMerchantPolicy, saveCourierPreferences, saveMerchantBranding, saveMerchantPolicy } from '../api/merchant'
+import { REFUND_SENTENCE, REFUND_TIMELINES, RETURN_SENTENCE, RETURN_WINDOWS, splitPolicy, windowSentence } from '../utils/policyWindow'
 import { API_BASE_URL } from '../api/client'
 import { BLUE_DART_PLANS, COURIERS } from '../constants/couriers'
 import { getUser } from '../utils/storage'
 import { BUTTON_THEMES, readStoredButtonTheme } from '../constants/buttonThemes'
 import { readStoredStorePlatform, storeStorePlatform } from '../constants/storePlatforms'
-import { StorePlatformPicker, WordPressPluginPanel, ShopifyPanel } from '../components/StoreIntegration'
+import { StorePlatformPicker, StorePlatformSummary, WordPressPluginPanel, ShopifyPanel } from '../components/StoreIntegration'
 import { CourierLogoCell } from '../components/CourierLogo'
 import chromeLogo from '../assets/platforms/chrome-logo.svg'
 import escrosafeLogo from '../assets/escrosafe-logo.png'
 import noLogoIcon from '../assets/no-logo.svg'
 import ErrorToast from '../components/ErrorToast'
+import Toast from '../components/Toast'
+import toastStack from '../utils/toastStack'
+import { createPortal } from 'react-dom'
 
 const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'https://chromewebstore.google.com/detail/ceipgcbdcajfpledhnnafgodaajgfkog?utm_source=item-share-cb'
 // In local development the public button, checkout and API proxy all run on
@@ -23,22 +27,6 @@ const SECUREPAY_BUTTON_SCRIPT_URL = import.meta.env.VITE_SECUREPAY_BUTTON_URL ||
 const SECUREPAY_CHECKOUT_URL = import.meta.env.VITE_SECUREPAY_CHECKOUT_URL || `${SECUREPAY_PUBLIC_ORIGIN}/checkout`
 const SECUREPAY_SESSION_API_URL = import.meta.env.VITE_SECUREPAY_SESSION_API_URL || `${SECUREPAY_API_URL}/payments/v1/checkout-sessions/`
 const SECUREPAY_BUTTON_CONFIG_URL = import.meta.env.VITE_SECUREPAY_BUTTON_CONFIG_URL || `${SECUREPAY_API_URL}/payments/v1/button-config/`
-
-const EMPTY_KYC = {
-	vendor_name: '',
-	vendor_contact_email: '',
-	vendor_contact_num: '',
-	vendor_contact_address: '',
-	vendor_pan: '',
-	settlement_method: 'bank',
-	account_name: '',
-	account_number: '',
-	ifsc_code: '',
-	bank_name: '',
-	bank_branch: '',
-	activate_bharat_qr: false,
-	aadhar_number: '',
-}
 
 const SECUREPAY_BUTTON_LOGO_URL = new URL('escrosafe-logo.png', SECUREPAY_BUTTON_SCRIPT_URL).toString()
 const SECUREPAY_SHORT_BUTTON_LOGO_URL = new URL('short-logo-new.png', SECUREPAY_BUTTON_SCRIPT_URL).toString()
@@ -70,28 +58,23 @@ function CourierSettings() {
 	const [draftBlueDartPlan, setDraftBlueDartPlan] = useState('')
 	const [message, setMessage] = useState('')
 	const [error, setError] = useState('')
-	const [kycStep, setKycStep] = useState(1)
-	const [kyc, setKyc] = useState(EMPTY_KYC)
-	const [kycProfile, setKycProfile] = useState(null)
-	const [kycLoading, setKycLoading] = useState(true)
-	const [kycSaving, setKycSaving] = useState(false)
-	const [kycMessage, setKycMessage] = useState('')
-	const [kycError, setKycError] = useState('')
-	const [isEditingKyc, setIsEditingKyc] = useState(false)
-	const [resendKycMail, setResendKycMail] = useState(false)
-	const [buttonSnippetCopied, setButtonSnippetCopied] = useState(false)
 	const [testWebsiteUrl, setTestWebsiteUrl] = useState('')
 	const [latestTestSession, setLatestTestSession] = useState(null)
 	const [testCheckLoading, setTestCheckLoading] = useState(false)
 	const [testIntegrationMessage, setTestIntegrationMessage] = useState('')
 	const [buttonTheme] = useState(readStoredButtonTheme)
 	const [storePlatform, setStorePlatform] = useState(readStoredStorePlatform)
+	const [changingPlatform, setChangingPlatform] = useState(false)
 	const [returnPolicy, setReturnPolicy] = useState('')
 	const [refundPolicy, setRefundPolicy] = useState('')
 	const [refundDetails, setRefundDetails] = useState('')
 	const [refundMethods, setRefundMethods] = useState([])
 	const [returnDraft, setReturnDraft] = useState('')
 	const [refundDraft, setRefundDraft] = useState('')
+	const [returnWindow, setReturnWindow] = useState('')
+	const [returnCustom, setReturnCustom] = useState('')
+	const [refundTimeline, setRefundTimeline] = useState('')
+	const [refundCustom, setRefundCustom] = useState('')
 	const [detailsDraft, setDetailsDraft] = useState('')
 	const [methodDraft, setMethodDraft] = useState('')
 	const [policyLoading, setPolicyLoading] = useState(true)
@@ -100,9 +83,11 @@ function CourierSettings() {
 	const [policyMessage, setPolicyMessage] = useState('')
 	const policyMessageTimer = useRef(null)
 	const [toast, setToast] = useState('')
+	const [toastTitle, setToastTitle] = useState('Saved')
 	const toastTimer = useRef(null)
 
-	function showToast(text) {
+	function showToast(text, title = 'Saved') {
+		setToastTitle(title)
 		setToast(text)
 		if (toastTimer.current) window.clearTimeout(toastTimer.current)
 		toastTimer.current = window.setTimeout(() => setToast(''), 2500)
@@ -150,30 +135,6 @@ function CourierSettings() {
 			})
 			.catch((requestError) => setError(requestError.message || 'Could not load courier settings.'))
 			.finally(() => setLoading(false))
-	}, [])
-
-	useEffect(() => {
-		getMerchantKyc()
-			.then((data) => {
-				setKycProfile(data)
-				const details = data.details || {}
-				setKyc((current) => ({
-					...current,
-					...(data.defaults || {}),
-					vendor_name: details.vendor_name || data.defaults?.vendor_name || '',
-					vendor_contact_email: details.vendor_contact_email || data.defaults?.vendor_contact_email || '',
-					vendor_contact_num: details.vendor_contact_num || data.defaults?.vendor_contact_num || '',
-					vendor_contact_address: details.vendor_contact_address || data.defaults?.vendor_contact_address || '',
-					settlement_method: 'bank',
-					account_name: details.account_name || '',
-					ifsc_code: details.ifsc_code || '',
-					bank_name: details.bank_name || '',
-					bank_branch: details.bank_branch || '',
-					activate_bharat_qr: Boolean(details.bharat_qr_requested),
-				}))
-			})
-			.catch((requestError) => setKycError(requestError.message || 'Could not load KYC status.'))
-			.finally(() => setKycLoading(false))
 	}, [])
 
 	useEffect(() => {
@@ -266,13 +227,22 @@ function CourierSettings() {
 	function chooseStorePlatform(key) {
 		setStorePlatform(key)
 		storeStorePlatform(key)
+		setChangingPlatform(false)
 	}
 
 	function startPolicyEdit() {
 		setPolicyError('')
 		setPolicyMessage('')
-		setReturnDraft(returnPolicy)
-		setRefundDraft(refundPolicy)
+		for (const [text, template, options, setChoice, setCustom, setDraft] of [
+			[returnPolicy, RETURN_SENTENCE, RETURN_WINDOWS, setReturnWindow, setReturnCustom, setReturnDraft],
+			[refundPolicy, REFUND_SENTENCE, REFUND_TIMELINES, setRefundTimeline, setRefundCustom, setRefundDraft],
+		]) {
+			const { days, conditions } = splitPolicy(text, template)
+			const isListed = options.includes(days)
+			setChoice(days ? (isListed ? days : 'custom') : text ? 'none' : '')
+			setCustom(days && !isListed ? days : '')
+			setDraft(conditions)
+		}
 		setDetailsDraft(refundDetails)
 		setMethodDraft('')
 		setIsEditingPolicy(true)
@@ -302,12 +272,19 @@ function CourierSettings() {
 		event.preventDefault()
 		setPolicyError('')
 		setPolicyMessage('')
-		if (!returnDraft.trim() || !refundDraft.trim()) return setPolicyError('Write both your return policy and your refund policy before saving.')
+		if (!returnWindow || !refundTimeline) return setPolicyError('Choose your return window and your refund timeline.')
+		for (const [choice, custom, label] of [[returnWindow, returnCustom, 'return window'], [refundTimeline, refundCustom, 'refund timeline']]) {
+			if (choice === 'custom' && !(Number(custom) >= 1 && Number(custom) <= 365)) return setPolicyError(`Enter the number of days for your ${label} (1 to 365).`)
+		}
+		const returnText = [windowSentence(returnWindow, returnCustom, RETURN_SENTENCE), returnDraft.trim()].filter(Boolean).join(' ')
+		const refundText = [windowSentence(refundTimeline, refundCustom, REFUND_SENTENCE), refundDraft.trim()].filter(Boolean).join(' ')
+		if (!returnText || !refundText) return setPolicyError('Add the conditions for your return and refund policies.')
+		if (returnText.length > 5000 || refundText.length > 5000) return setPolicyError('Each policy must be 5000 characters or fewer.')
 		setPolicySaving(true)
 		try {
 			const data = await saveMerchantPolicy({
-				return_policy: returnDraft.trim(),
-				refund_policy: refundDraft.trim(),
+				return_policy: returnText,
+				refund_policy: refundText,
 				refund_details: detailsDraft.trim(),
 				refund_methods: refundMethods,
 			})
@@ -349,6 +326,14 @@ function CourierSettings() {
 	function applyBrandingTemplate(template) {
 		setBrandingError('')
 		setBrandingDraft((current) => ({ ...current, button_text: template.button_text, button_subtext: template.button_subtext, button_logo: template.button_logo, button_width: template.button_width }))
+	}
+
+	// A standard button stays marked while the draft still matches it (empty fields count as the defaults).
+	function isTemplateSelected(template) {
+		return (brandingDraft.button_text || 'Pay with EscroSafe') === template.button_text
+			&& (brandingDraft.button_subtext || 'Secure UPI payment, held until delivery') === template.button_subtext
+			&& (brandingDraft.button_logo || 'long') === template.button_logo
+			&& (brandingDraft.button_width || 'full') === template.button_width
 	}
 
 	function renderColorRow(label, key, fallback) {
@@ -417,10 +402,9 @@ function CourierSettings() {
 		}
 		try {
 			await navigator.clipboard.writeText(securePayButtonSnippet)
-			setButtonSnippetCopied(true)
-			window.setTimeout(() => setButtonSnippetCopied(false), 2200)
+			showToast('Button code copied. Paste it on your checkout page.', 'Copied')
 		} catch {
-			setButtonSnippetCopied(false)
+			setError('Could not copy the code. Allow clipboard access and try again.')
 		}
 	}
 
@@ -450,162 +434,25 @@ function CourierSettings() {
 		}
 	}
 
-	function updateKyc(field, value) {
-		setKycError('')
-		setKycMessage('')
-		setKyc((current) => ({ ...current, [field]: value }))
-	}
-
-	function continueKyc() {
-		if (!kyc.vendor_name.trim() || !kyc.vendor_contact_email.trim() || !kyc.vendor_contact_num.trim() || !kyc.vendor_pan.trim() || !kyc.vendor_contact_address.trim()) {
-			setKycError('Complete every required vendor field before continuing.')
-			return
-		}
-		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kyc.vendor_contact_email)) {
-			setKycError('Enter a valid contact email address.')
-			return
-		}
-		if (!/^[6-9]\d{9}$/.test(kyc.vendor_contact_num)) {
-			setKycError('Enter a valid 10-digit Indian mobile number.')
-			return
-		}
-		if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(kyc.vendor_pan)) {
-			setKycError('Enter PAN in the format ABCDE1234F.')
-			return
-		}
-		setKycError('')
-		setKycStep(2)
-	}
-
-	async function submitKyc(event) {
-		event.preventDefault()
-		if (kycStep === 1) {
-			continueKyc()
-			return
-		}
-		setKycError('')
-		setKycMessage('')
-		setKycSaving(true)
-		try {
-			if (/[^0-9]/.test(kyc.account_number || '')) {
-				setKycError('Re-enter your full bank account number to confirm the changes.')
-				setKycSaving(false)
-				return
-			}
-			const data = await updateMerchantKyc(resendKycMail ? { ...kyc, action: 'resend_kyc_email' } : isEditingKyc ? { ...kyc, action: 'modify' } : kyc)
-			setKycProfile(data)
-			setIsEditingKyc(false)
-			setResendKycMail(false)
-			setKycStep(1)
-			setKycMessage(data.warning || (resendKycMail ? 'Approval mail resent.' : isEditingKyc ? 'Updated KYC details submitted for reapproval.' : 'KYC details submitted for review.'))
-		} catch (requestError) {
-			setKycError(requestError.message || 'Could not submit KYC details.')
-		} finally {
-			setKycSaving(false)
-		}
-	}
-
-	function editApprovedKyc() {
-		setKycError('')
-		setKycMessage('')
-		const details = kycProfile?.details || {}
-		const defaults = kycProfile?.defaults || {}
-		setKyc((current) => ({
-			...current,
-			vendor_name: details.vendor_name || defaults.vendor_name || '',
-			vendor_contact_email: details.vendor_contact_email || defaults.vendor_contact_email || '',
-			vendor_contact_num: details.vendor_contact_num || defaults.vendor_contact_num || '',
-			vendor_contact_address: details.vendor_contact_address || defaults.vendor_contact_address || '',
-			vendor_pan: details.vendor_pan_masked || '',
-			settlement_method: 'bank',
-			account_name: details.account_name || '',
-			account_number: details.account_number_masked || '',
-			ifsc_code: details.ifsc_code || '',
-			bank_name: details.bank_name || '',
-			bank_branch: details.bank_branch || '',
-			activate_bharat_qr: Boolean(details.bharat_qr_requested),
-			aadhar_number: '',
-		}))
-		setKycStep(1)
-		setIsEditingKyc(true)
-	}
-
-	function cancelKycEdit() {
-		setKycError('')
-		setKycMessage('')
-		setKycStep(1)
-		setIsEditingKyc(false)
-	}
-
-	function startKycResend() {
-		setKycError('')
-		setKycMessage('')
-		const details = kycProfile?.details || {}
-		const defaults = kycProfile?.defaults || {}
-		setKyc((current) => ({
-			...current,
-			vendor_name: details.vendor_name || defaults.vendor_name || '',
-			vendor_contact_email: details.vendor_contact_email || defaults.vendor_contact_email || '',
-			vendor_contact_num: details.vendor_contact_num || defaults.vendor_contact_num || '',
-			vendor_contact_address: details.vendor_contact_address || '',
-			vendor_pan: '',
-			settlement_method: details.settlement_method || 'bank',
-			account_name: details.account_name || '',
-			account_number: '',
-			ifsc_code: details.ifsc_code || '',
-			bank_name: details.bank_name || '',
-			bank_branch: details.bank_branch || '',
-			upi_id: '',
-			activate_bharat_qr: false,
-			aadhar_number: '',
-		}))
-		setKycStep(1)
-		setIsEditingKyc(false)
-		setResendKycMail(true)
-	}
-
-	function cancelKycResend() {
-		setKycError('')
-		setKycMessage('')
-		setKycStep(1)
-		setResendKycMail(false)
-	}
-
-	async function updateKycStatus(action) {
-		setKycError('')
-		setKycMessage('')
-		setKycSaving(true)
-		try {
-			const data = await updateMerchantKyc({ action })
-			setKycProfile(data)
-			setKycMessage(data.provider_message || 'KYC status updated.')
-		} catch (requestError) {
-			setKycError(requestError.message || 'Could not update KYC status.')
-		} finally {
-			setKycSaving(false)
-		}
-	}
-
 	return (
 		<section className="courier-settings-page">
 			<div className="dashboard-hero courier-settings-hero">
 				<div>
 					<p className="dashboard-eyebrow">
 						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M12 2.75a2.2 2.2 0 0 1 2.08 1.48l.25.72c.3.12.59.28.86.46l.75-.15a2.2 2.2 0 0 1 2.34 1.07l.67 1.16a2.2 2.2 0 0 1-.26 2.56l-.5.57c.03.32.03.64 0 .96l.5.57a2.2 2.2 0 0 1 .26 2.56l-.67 1.16a2.2 2.2 0 0 1-2.34 1.07l-.75-.15c-.27.18-.56.34-.86.46l-.25.72a2.2 2.2 0 0 1-2.08 1.48h-1.34a2.2 2.2 0 0 1-2.08-1.48l-.25-.72a7 7 0 0 1-.86-.46l-.75.15a2.2 2.2 0 0 1-2.34-1.07l-.67-1.16a2.2 2.2 0 0 1 .26-2.56l.5-.57a5.6 5.6 0 0 1 0-.96l-.5-.57a2.2 2.2 0 0 1-.26-2.56l.67-1.16a2.2 2.2 0 0 1 2.34-1.07l.75.15c.27-.18.56-.34.86-.46l.25-.72a2.2 2.2 0 0 1 2.08-1.48H12Zm-.67 5.65a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Zm0 2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z" />
+							<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
+							<circle cx="12" cy="12" r="3" />
 						</svg>
 						Account settings
 					</p>
 					<h2 className="dashboard-title">Merchant account settings</h2>
-					<p>Manage courier partners, complete KYC readiness, and prepare browser label uploads for your EscroSafe workspace.</p>
+					<p>Manage courier partners, your store connection, return policies and the pay button for your EscroSafe workspace.</p>
 				</div>
 			</div>
 
-			{toast ? (
-				<div role="status" style={{ position: 'fixed', top: '76px', right: '16px', zIndex: 9999, width: '320px', minHeight: '56px', display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 12px 12px 16px', borderRadius: '10px', background: '#173d38', color: '#fff', fontSize: '0.9rem', fontWeight: 600, boxShadow: '0 18px 44px rgba(13,31,35,.28)' }}>
-					<span style={{ flex: 1 }}>{toast}</span>
-					<button type="button" aria-label="Dismiss notification" onClick={dismissToast} style={{ flex: 'none', background: 'transparent', border: 0, color: '#fff', fontSize: '20px', lineHeight: 1, cursor: 'pointer', padding: '4px 6px' }}>×</button>
-				</div>
+			{toast ? createPortal(
+				<Toast tone="success" title={toastTitle} message={toast} onClose={dismissToast} />,
+				toastStack(),
 			) : null}
 			<div className="courier-settings-panel settings-section-card">
 				<div className="settings-section-head">
@@ -615,8 +462,8 @@ function CourierSettings() {
 						<p>Update the courier partners your business currently uses for shipment tracking and delivery checks.</p>
 					</div>
 					{!isEditingCouriers && !loading ? (
-						<button type="button" className="settings-extension-link" onClick={startCourierEdit}>
-							<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M14.06 3.19 16.81 5.94l-1.83 1.83-2.75-2.75 1.83-1.83ZM12.23 6.02l2.75 2.75L5.5 18.25H2.75V15.5l9.48-9.48Z" /></svg>
+						<button type="button" className="settings-extension-link is-primary" onClick={startCourierEdit}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z" /><path d="m15 5 4 4" /></svg>
 							Edit
 						</button>
 					) : null}
@@ -678,177 +525,81 @@ function CourierSettings() {
 				)}
 			</div>
 
-			<div className="settings-section-card settings-info-section settings-kyc-section">
-				<div className="settings-section-head">
-					<div>
-						<span>02</span>
-						<h3>KYC setup</h3>
-						<p>Complete your business KYC and submit your bank account for settlement review.</p>
-					</div>
-					{kycProfile?.status === 'APPROVED' && !isEditingKyc ? (
-						<button type="button" className="settings-extension-link" onClick={editApprovedKyc}>
-							<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M14.06 3.19 16.81 5.94l-1.83 1.83-2.75-2.75 1.83-1.83ZM12.23 6.02l2.75 2.75L5.5 18.25H2.75V15.5l9.48-9.48Z" /></svg>
-							Edit
-						</button>
-					) : null}
-				</div>
-				<form className="settings-kyc-form" onSubmit={submitKyc} autoComplete="off">
-					{kycProfile?.status === 'APPROVED' && !isEditingKyc ? (
-							<>
-							<dl className="settings-kyc-approved-info">
-								<div><dt>Vendor name</dt><dd>{kycProfile.details?.vendor_name || 'Not available'}</dd></div>
-								<div><dt>Vendor code</dt><dd>{kycProfile.vendor_code || 'Not available'}</dd></div>
-								<div><dt>Vendor PAN</dt><dd>{kycProfile.details?.vendor_pan_masked || 'Not available'}</dd></div>
-								<div><dt>IFSC code</dt><dd>{kycProfile.details?.ifsc_code || 'Not available'}</dd></div>
-								<div><dt>Settlement account</dt><dd>{kycProfile.details?.account_number_masked || 'Verified'}</dd></div>
-								<div><dt>Vendor status</dt><dd style={{ color: '#145c45', fontWeight: 700 }}>Approved</dd></div>
-							</dl>
-							</>
-					) : kycProfile?.status && kycProfile.status !== 'NOT_SUBMITTED' && !isEditingKyc && !resendKycMail ? (
-						<div className={`settings-kyc-status is-${kycProfile.status.toLowerCase()}`}>
-							<div>
-								<span>Vendor status</span>
-								<strong>{kycProfile.status.replaceAll('_', ' ')}</strong>
-								{kycProfile.vendor_code ? <small>Vendor code: {kycProfile.vendor_code}</small> : null}
-								{kycProfile.status === 'APPROVED' && kycProfile.details?.account_number_masked ? <small>Settlement account: {kycProfile.details.account_number_masked}</small> : null}
-							</div>
-							<p>{kycProfile.provider_message || 'Your vendor information is being reviewed by the payment aggregator.'}</p>
-							{kycProfile.kyc_email?.status === 'sent' ? <small>Approval mail sent{kycProfile.kyc_email.sent_at ? ` · ${new Date(kycProfile.kyc_email.sent_at).toLocaleString()}` : ''}.</small> : null}
-							{kycProfile.kyc_email?.status === 'failed' || kycProfile.kyc_email?.status === 'skipped' ? <small>Approval mail failed{kycProfile.kyc_email.error ? `: ${kycProfile.kyc_email.error}` : ''}. Resend it below so this vendor can be approved.</small> : null}
-							{kycProfile.status === 'PENDING' && !kycProfile.mock ? <button type="button" onClick={() => updateKycStatus('refresh')} disabled={kycSaving}>Refresh status</button> : null}
-							{kycProfile.status === 'PENDING' && !kycProfile.mock && (kycProfile.kyc_email?.status === 'failed' || kycProfile.kyc_email?.status === 'skipped') && kycProfile.details?.settlement_method !== 'upi' ? <button type="button" onClick={startKycResend} disabled={kycSaving}>Resend approval mail</button> : null}
-						</div>
-					) : null}
-					{kycLoading ? <p className="courier-setup-loading">Loading KYC status...</p> : null}
-					{!kycLoading && (kycProfile?.status !== 'PENDING' || resendKycMail) && (kycProfile?.status !== 'APPROVED' || isEditingKyc || resendKycMail) ? (
-						<div className="settings-kyc-flow">
-							<div className="settings-kyc-stepper" role="tablist" aria-label="KYC progress">
-								<div className={`settings-kyc-step${kycStep === 1 ? ' is-active' : ' is-complete'}`} role="tab" aria-selected={kycStep === 1}><span>{kycStep === 2 ? '✓' : '1'}</span><strong>Vendor details</strong></div>
-								<div className={`settings-kyc-step${kycStep === 2 ? ' is-active' : ' is-locked'}`} role="tab" aria-selected={kycStep === 2} aria-disabled={kycStep === 1}><span>2</span><strong>Settlement account</strong></div>
-							</div>
-							{kycStep === 1 ? (
-								<div className="settings-kyc-fields" key="vendor-details">
-									<label><span>Vendor / registered business name *</span><input type="text" required value={kyc.vendor_name} onChange={(event) => updateKyc('vendor_name', event.target.value)} placeholder="Acme Traders Pvt Ltd" disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail} /></label>
-									<label><span>Contact email *</span><input type="email" required value={kyc.vendor_contact_email} onChange={(event) => updateKyc('vendor_contact_email', event.target.value)} placeholder="accounts@example.com" disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail} /></label>
-									<label><span>Contact mobile number *</span><input type="tel" required inputMode="numeric" maxLength={10} value={kyc.vendor_contact_num} onChange={(event) => updateKyc('vendor_contact_num', event.target.value.replace(/\D/g, ''))} placeholder="10 digit mobile number" disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail} /></label>
-									<label><span>Vendor PAN *</span><input type="text" required maxLength={10} value={kyc.vendor_pan} onChange={(event) => updateKyc('vendor_pan', event.target.value.toUpperCase())} placeholder="ABCDE1234F" disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail} /></label>
-									<label><span>Registered business address *</span><textarea required rows="2" value={kyc.vendor_contact_address} onChange={(event) => updateKyc('vendor_contact_address', event.target.value)} placeholder="Enter the complete registered business address" disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail} /></label>
-									<ErrorToast message={kycError} onClose={() => setKycError('')} />
-									<div className="settings-kyc-actions"><p>{resendKycMail ? 'Re-enter the full details to resend the approval mail.' : isEditingKyc ? 'Review these details carefully. Changes require reapproval.' : 'Complete all vendor details to unlock settlement account setup.'}</p>{isEditingKyc ? <button type="button" className="settings-kyc-back" onClick={cancelKycEdit}>Cancel</button> : resendKycMail ? <button type="button" className="settings-kyc-back" onClick={cancelKycResend}>Cancel</button> : null}<button type="button" onClick={continueKyc} disabled={!kycProfile?.can_submit && !isEditingKyc && !resendKycMail}>Continue</button></div>
-								</div>
-							) : (
-								<div className="settings-kyc-fields" key="settlement-account">
-									<label><span>Account holder name *</span><input type="text" required value={kyc.account_name} onChange={(event) => updateKyc('account_name', event.target.value)} placeholder="Name as per bank account" /></label>
-									<label><span>Bank account number *</span><input type="text" required name="omniwareSettlementAccountNumber" inputMode="numeric" autoComplete="new-password" spellCheck="false" value={kyc.account_number} onChange={(event) => updateKyc('account_number', event.target.value.replace(/\D/g, ''))} placeholder="Enter bank account number" /></label>
-									<label><span>IFSC code *</span><input type="text" required maxLength={11} value={kyc.ifsc_code} onChange={(event) => updateKyc('ifsc_code', event.target.value.toUpperCase())} placeholder="ABCD0123456" /></label>
-									<label><span>Bank name *</span><input type="text" required value={kyc.bank_name} onChange={(event) => updateKyc('bank_name', event.target.value)} placeholder="Bank name" /></label>
-									<label><span>Bank branch (optional)</span><input type="text" value={kyc.bank_branch} onChange={(event) => updateKyc('bank_branch', event.target.value)} placeholder="Bank branch" /></label>
-									<label className="settings-kyc-consent"><input type="checkbox" checked={kyc.activate_bharat_qr} onChange={(event) => updateKyc('activate_bharat_qr', event.target.checked)} /><span>Request a Bharat QR</span></label>
-									{kyc.activate_bharat_qr ? <label><span>Aadhaar number required for Bharat QR *</span><input type="password" required inputMode="numeric" maxLength={12} autoComplete="off" value={kyc.aadhar_number} onChange={(event) => updateKyc('aadhar_number', event.target.value.replace(/\D/g, ''))} placeholder="12 digit Aadhaar number" /><small>Used only for verification and not retained by EscroSafe.</small></label> : null}
-									<ErrorToast message={kycError} onClose={() => setKycError('')} />
-									{kycMessage ? <p className="courier-settings-success" role="status">{kycMessage}</p> : null}
-									<div className="settings-kyc-actions"><button type="button" className="settings-kyc-back" onClick={() => setKycStep(1)}>Back</button><p>{isEditingKyc ? 'Re-enter the complete account number. Your KYC remains pending until the changes are approved.' : 'Your bank details are sent securely to Omniware, our payment aggregator, for settlements. Sensitive values are not shown again.'}</p><button type="submit" disabled={kycSaving || (!kycProfile?.can_submit && !isEditingKyc && !resendKycMail)}>{kycSaving ? 'Sending...' : resendKycMail ? 'Resend mail' : 'Submit'}</button></div>
-								</div>
-							)}
-						</div>
-					) : null}
-					{kycProfile?.mock && kycProfile.status === 'PENDING' ? <div className="settings-kyc-mock-tools"><span>Local test controls</span><p>This review happens automatically in production. Choose a result here to test the UI.</p><button type="button" onClick={() => updateKycStatus('mock_approve')} disabled={kycSaving}>Simulate approval</button><button type="button" onClick={() => updateKycStatus('mock_reject')} disabled={kycSaving}>Simulate rejection</button></div> : null}
-				</form>
-			</div>
-
 			<div className="settings-section-card settings-info-section settings-store-section">
 				<div className="settings-section-head">
 					<div>
-						<span>03</span>
+						<span>02</span>
 						<h3>Connect your store</h3>
 						<p>Tell us how your website is built and we will show the right way to add the Pay with EscroSafe button.</p>
 					</div>
-					{storePlatform === 'manual' && (
-						<button type="button" className="settings-extension-link" onClick={copyButtonSnippet} disabled={!merchantKey}>
-							<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>
-							{buttonSnippetCopied ? 'Copied' : 'Copy'}
-						</button>
-					)}
 				</div>
-				<StorePlatformPicker value={storePlatform} onChange={chooseStorePlatform} />
-				{storePlatform === 'manual' ? (
-					<>
-						<div className="settings-button-snippet-card">
-							<div className="settings-snippet-preview">
-								<span>Button preview</span>
-								<div className="settings-pay-button-preview" style={{ '--sp-bg': activeTheme.bg, '--sp-border': activeTheme.border, width: 'min(100%, 320px)' }}>
+				<div className={storePlatform === 'manual' && !changingPlatform ? 'settings-store-columns' : undefined}>
+					{changingPlatform ? (
+						<>
+							<StorePlatformPicker value={storePlatform} onChange={chooseStorePlatform} />
+							<button type="button" className="store-platform-change" onClick={() => setChangingPlatform(false)}>Cancel</button>
+						</>
+					) : (
+						<StorePlatformSummary value={storePlatform} description={storePlatform === 'manual' ? 'Copy the code and paste it on your checkout page where the button should appear.' : ''} action={<button type="button" className="store-platform-change" onClick={() => setChangingPlatform(true)}>Change website type</button>} />
+					)}
+					{storePlatform === 'manual' ? (
+						<div className="settings-embed-row">
+							<div className="settings-embed-preview" aria-label="Button preview">
+								<div className="settings-pay-button-preview" style={{ '--sp-bg': activeTheme.bg, '--sp-border': activeTheme.border }}>
 									<span>Pay with</span>
 									<img src={SECUREPAY_BUTTON_LOGO_URL} alt="EscroSafe" />
 								</div>
+								<small style={{ color: brandingPreview.button_subtext_color }}>{brandingPreview.button_subtext}</small>
 							</div>
-							<div className="settings-snippet-code">
-								<span>Embed code</span>
-								<pre>{securePayButtonSnippet}</pre>
-							</div>
-							{/* Button colour picker, switched off for now (see BUTTON_THEME_PICKER_ENABLED). To bring it back, uncomment:
-							<div className="settings-theme-picker">
-								<p>Choose a button colour. The snippet above updates automatically.</p>
-								<div className="settings-theme-grid" role="radiogroup" aria-label="Button colour">
-									{BUTTON_THEMES.map((theme) => (
-										<button
-											type="button"
-											role="radio"
-											aria-checked={theme.key === buttonTheme}
-											className={`settings-theme-option${theme.key === buttonTheme ? ' is-selected' : ''}`}
-											key={theme.key}
-											onClick={() => chooseButtonTheme(theme.key)}
-										>
-											<span className="settings-theme-sample" style={{ background: theme.bg, border: `1.5px solid ${theme.border}` }}>
-												Pay with <img src={SECUREPAY_BUTTON_LOGO_URL} alt="" />
-											</span>
-											<span>{theme.label}</span>
-										</button>
-									))}
-								</div>
-							</div>
-							*/}
+							<button type="button" className="settings-embed-copy" onClick={copyButtonSnippet} disabled={!merchantKey}>
+								<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>
+								Copy code
+							</button>
 						</div>
-						<section className="settings-integration-test" aria-labelledby="custom-site-test-title">
-							<div className="settings-integration-test-head">
-								<div><span>Safe test mode</span><h4 id="custom-site-test-title">Test your custom-built website</h4><p>Use the integration snippet shown above to verify your button without creating an order or moving money.</p></div>
-							</div>
-							<div className="settings-integration-test-guide-title"><span>How to test your integration</span></div>
-							<div className="settings-integration-test-steps">
-								<div><span>1</span><strong>Copy the snippet above</strong><p>Use the same integration snippet shown with your button preview. A second test snippet is not required.</p></div>
-								<div><span>2</span><strong>Open your test page</strong><p>Paste it into the demo merchant page or your private checkout page, then enter that page URL below.</p></div>
-								<div><span>3</span><strong>Complete the safe test</strong><p>Click Pay with EscroSafe, simulate the result, then check the latest result here.</p></div>
-							</div>
-							<div className="settings-integration-test-controls">
-								<label><span>Test checkout page URL</span><input type="url" value={testWebsiteUrl} onChange={(event) => setTestWebsiteUrl(event.target.value)} placeholder="https://yourstore.com/test-checkout" /></label>
-								<button type="button" onClick={openTestWebsite} disabled={!testWebsiteUrl.trim()}>Open website to test <span aria-hidden="true">↗</span></button>
-								<button type="button" className="is-secondary" onClick={refreshIntegrationTest} disabled={testCheckLoading}>{testCheckLoading ? 'Checking...' : 'Check latest result'}</button>
-							</div>
-							{latestTestSession ? (
-								<div className={`settings-integration-test-result is-${String(latestTestSession.test_status || 'not_started').toLowerCase()}`}>
-									<span aria-hidden="true">{latestTestSession.test_status === 'SUCCESS' ? '✓' : 'i'}</span>
-									<div><strong>{latestTestSession.test_status === 'SUCCESS' ? 'Full test passed' : latestTestSession.test_status === 'NOT_STARTED' ? 'Button connection detected' : `Test ${String(latestTestSession.test_status).toLowerCase()}`}</strong><p>{latestTestSession.source_url || 'Custom website'} · Order {latestTestSession.order_snapshot?.order_id || '-'}</p><small>{latestTestSession.test_status === 'NOT_STARTED' ? 'The button, merchant key, fields and checkout redirect worked. Complete a simulated result on the test checkout.' : 'This was a test-only session. No real order or payment was created.'}</small></div>
-								</div>
-							) : null}
-							{testIntegrationMessage ? <p className="settings-integration-test-message" role="status">{testIntegrationMessage}</p> : null}
-						</section>
-					</>
-				) : storePlatform === 'shopify' ? (
-					<ShopifyPanel merchantKey={merchantKey} apiUrl={SECUREPAY_API_URL} theme={activeTheme} logoUrl={SECUREPAY_BUTTON_LOGO_URL} />
-				) : (
-					<WordPressPluginPanel platform={storePlatform} merchantKey={merchantKey} apiUrl={SECUREPAY_API_URL} scriptUrl={SECUREPAY_BUTTON_SCRIPT_URL} theme={activeTheme} logoUrl={SECUREPAY_BUTTON_LOGO_URL} />
-				)}
+					) : storePlatform === 'shopify' ? (
+						<ShopifyPanel merchantKey={merchantKey} apiUrl={SECUREPAY_API_URL} theme={activeTheme} logoUrl={SECUREPAY_BUTTON_LOGO_URL} />
+					) : (
+						<WordPressPluginPanel platform={storePlatform} merchantKey={merchantKey} apiUrl={SECUREPAY_API_URL} scriptUrl={SECUREPAY_BUTTON_SCRIPT_URL} theme={activeTheme} logoUrl={SECUREPAY_BUTTON_LOGO_URL} />
+					)}
+				</div>
 			</div>
+
+			{storePlatform === 'manual' ? (
+				<section className="settings-section-card settings-test-card" aria-labelledby="custom-site-test-title">
+					<div>
+						<h3 id="custom-site-test-title">Test your website</h3>
+						<p>Check the button works without creating an order or moving money.</p>
+					</div>
+					<ol>
+						<li>Copy the code and paste it on a private test page or your checkout page.</li>
+						<li>Enter that page address below and open it.</li>
+						<li>Click Pay with EscroSafe, choose a result, then check it here.</li>
+					</ol>
+					<div className="settings-integration-test-controls">
+						<label><span>Test checkout page URL</span><input type="url" value={testWebsiteUrl} onChange={(event) => setTestWebsiteUrl(event.target.value)} placeholder="https://yourstore.com/test-checkout" /></label>
+						<button type="button" onClick={openTestWebsite} disabled={!testWebsiteUrl.trim()}>Open website to test</button>
+						<button type="button" className="is-secondary" onClick={refreshIntegrationTest} disabled={testCheckLoading}>{testCheckLoading ? 'Checking...' : 'Check latest result'}</button>
+					</div>
+					{latestTestSession ? (
+						<div className={`settings-integration-test-result is-${String(latestTestSession.test_status || 'not_started').toLowerCase()}`}>
+							<span aria-hidden="true">{latestTestSession.test_status === 'SUCCESS' ? '✓' : 'i'}</span>
+							<div><strong>{latestTestSession.test_status === 'SUCCESS' ? 'Full test passed' : latestTestSession.test_status === 'NOT_STARTED' ? 'Button connection detected' : `Test ${String(latestTestSession.test_status).toLowerCase()}`}</strong><p>{latestTestSession.source_url || 'Custom website'} · Order {latestTestSession.order_snapshot?.order_id || '-'}</p><small>{latestTestSession.test_status === 'NOT_STARTED' ? 'The button, merchant key, fields and checkout redirect worked. Complete a simulated result on the test checkout.' : 'This was a test-only session. No real order or payment was created.'}</small></div>
+						</div>
+					) : null}
+					{testIntegrationMessage ? <p className="settings-integration-test-message" role="status">{testIntegrationMessage}</p> : null}
+				</section>
+			) : null}
 
 			<div className="settings-section-card settings-info-section settings-extension-section">
 				<div className="settings-section-head">
 					<div>
-						<span>04</span>
+						<span>03</span>
 						<h3>Browser extension</h3>
-						<p>Install the EscroSafe Chrome extension your team uses for courier portals.</p>
+						<p>Upload shipping labels automatically from courier websites.</p>
 					</div>
-					<a className="settings-extension-link" href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer">
+					<a className="settings-extension-link is-primary" href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer">
 						Install extension
-						<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h8v8M15 5 6 14" /></svg>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
 					</a>
 				</div>
 				<div className="settings-extension-panel">
@@ -857,7 +608,7 @@ function CourierSettings() {
 					</span>
 					<div>
 						<strong>Chrome extension</strong>
-						<p>Connect courier PDF label downloads with your EscroSafe merchant workspace. Install it once, then keep using EscroSafe from the same signed-in Chrome browser.</p>
+						<p>Sends the courier label PDFs you download straight to EscroSafe. Install it once in the Chrome browser you use for shipping.</p>
 					</div>
 				</div>
 			</div>
@@ -865,19 +616,55 @@ function CourierSettings() {
 				<div className="settings-section-card settings-info-section settings-policy-section">
 			<div className="settings-section-head">
 				<div>
-					<span>05</span>
+					<span>04</span>
 					<h3>Return &amp; refund policies</h3>
-					<p>Saved when you first opened the dashboard. They are stored on your account and you can update them any time.</p>
+					<p>The terms saved on your account. You can update them any time.</p>
 				</div>
+				{!policyLoading && !isEditingPolicy ? (
+					<button type="button" className="settings-extension-link is-primary" onClick={startPolicyEdit}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+						{returnPolicy || refundPolicy ? 'Edit policies' : 'Add policies'}
+					</button>
+				) : null}
 			</div>
 			{policyLoading ? <p className="courier-setup-loading">Loading policies...</p> : isEditingPolicy ? (
 				<form className="settings-policy-form" onSubmit={savePolicy}>
 					<label className="settings-policy-field">
-						<span>Return policy *</span>
+						<span>Return window *</span>
+						<select value={returnWindow} onChange={(event) => { setReturnWindow(event.target.value); setPolicyError('') }} disabled={policySaving}>
+							<option value="" disabled>Select</option>
+							{RETURN_WINDOWS.map((days) => <option key={days} value={days}>{days} days from delivery</option>)}
+							<option value="custom">Custom</option>
+							<option value="none">No fixed window</option>
+						</select>
+					</label>
+					{returnWindow === 'custom' ? (
+						<label className="settings-policy-field">
+							<span>Number of days *</span>
+							<input type="number" min="1" max="365" inputMode="numeric" value={returnCustom} onChange={(event) => { setReturnCustom(event.target.value); setPolicyError('') }} disabled={policySaving} />
+						</label>
+					) : null}
+					<label className="settings-policy-field">
+						<span>Return conditions{returnWindow === 'none' ? ' *' : ''}</span>
 						<textarea rows={5} maxLength={5000} value={returnDraft} onChange={(event) => { setReturnDraft(event.target.value); setPolicyError('') }} placeholder="e.g. Unused items in original packaging can be returned within 7 days of delivery..." disabled={policySaving} />
 					</label>
 					<label className="settings-policy-field">
-						<span>Refund policy *</span>
+						<span>Refund timeline *</span>
+						<select value={refundTimeline} onChange={(event) => { setRefundTimeline(event.target.value); setPolicyError('') }} disabled={policySaving}>
+							<option value="" disabled>Select</option>
+							{REFUND_TIMELINES.map((days) => <option key={days} value={days}>Within {days} working days</option>)}
+							<option value="custom">Custom</option>
+							<option value="none">No fixed timeline</option>
+						</select>
+					</label>
+					{refundTimeline === 'custom' ? (
+						<label className="settings-policy-field">
+							<span>Number of working days *</span>
+							<input type="number" min="1" max="365" inputMode="numeric" value={refundCustom} onChange={(event) => { setRefundCustom(event.target.value); setPolicyError('') }} disabled={policySaving} />
+						</label>
+					) : null}
+					<label className="settings-policy-field">
+						<span>Refund conditions{refundTimeline === 'none' ? ' *' : ''}</span>
 						<textarea rows={5} maxLength={5000} value={refundDraft} onChange={(event) => { setRefundDraft(event.target.value); setPolicyError('') }} placeholder="e.g. Approved refunds are issued within 5 working days..." disabled={policySaving} />
 					</label>
 					<div className="settings-policy-field">
@@ -904,19 +691,29 @@ function CourierSettings() {
 					<ErrorToast message={policyError} onClose={() => setPolicyError('')} />
 					<div className="courier-settings-actions settings-policy-actions">
 						<button type="button" onClick={() => setIsEditingPolicy(false)} disabled={policySaving}>Cancel</button>
-						<button type="submit" disabled={policySaving || !returnDraft.trim() || !refundDraft.trim()}>{policySaving ? 'Saving...' : 'Save policies'}</button>
+						<button type="submit" disabled={policySaving}>{policySaving ? 'Saving...' : 'Save policies'}</button>
 					</div>
 				</form>
 			) : (
 				<div className="settings-policy-view">
-					<div className="settings-policy-block">
-						<span>Return policy</span>
-						{returnPolicy ? <p className="settings-policy-text">{returnPolicy}</p> : <p className="settings-policy-empty">No return policy saved yet.</p>}
-					</div>
-					<div className="settings-policy-block">
-						<span>Refund policy</span>
-						{refundPolicy ? <p className="settings-policy-text">{refundPolicy}</p> : <p className="settings-policy-empty">No refund policy saved yet.</p>}
-					</div>
+					{[
+						['Return', returnPolicy, RETURN_SENTENCE, 'Return window', (days) => `${days} days from delivery`, 'No fixed window'],
+						['Refund', refundPolicy, REFUND_SENTENCE, 'Refund timeline', (days) => `Within ${days} working days`, 'No fixed timeline'],
+					].map(([kind, text, template, heading, format, none]) => {
+						const { days, conditions } = splitPolicy(text, template)
+						return (
+							<Fragment key={kind}>
+								<div className="settings-policy-block">
+									<span>{heading}</span>
+									{text ? <p className="settings-policy-text">{days ? format(days) : none}</p> : <p className="settings-policy-empty">Not set yet.</p>}
+								</div>
+								<div className="settings-policy-block">
+									<span>{kind} conditions</span>
+									{conditions ? <p className="settings-policy-text">{conditions}</p> : <p className="settings-policy-empty">No conditions added.</p>}
+								</div>
+							</Fragment>
+						)
+					})}
 					<div className="settings-policy-block">
 						<span>Refund methods offered</span>
 						{refundMethods.length > 0 ? (
@@ -931,20 +728,23 @@ function CourierSettings() {
 					</div>
 					<ErrorToast message={policyError} onClose={() => setPolicyError('')} />
 					{policyMessage ? <p className="courier-settings-success" role="status">{policyMessage}</p> : null}
-					<div className="courier-settings-actions settings-policy-actions">
-						<button type="button" onClick={startPolicyEdit}>{returnPolicy || refundPolicy ? 'Edit policies' : 'Add policies'}</button>
-					</div>
 				</div>
 			)}
 		</div>
 
-		<div className="settings-section-card settings-info-section settings-branding-section">
+		<div className="settings-section-card settings-info-section settings-policy-section settings-branding-section">
 			<div className="settings-section-head">
 				<div>
-					<span>06</span>
+					<span>05</span>
 					<h3>Pay button branding</h3>
-					<p>Default EscroSafe look on every store. Edit any field to make it yours. Empty fields always fall back to the default.</p>
+					<p>How the button looks on your store. Fields you leave empty use the default.</p>
 				</div>
+				{!brandingLoading && !isEditingBranding ? (
+					<button type="button" className="settings-extension-link is-primary" onClick={startBrandingEdit}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+						Edit branding
+					</button>
+				) : null}
 			</div>
 			{brandingLoading ? <p className="courier-setup-loading">Loading branding...</p> : (
 				<>
@@ -972,7 +772,7 @@ function CourierSettings() {
 								<span>Start from a standard button</span>
 								<div className="policy-method-row" role="group" aria-label="Standard button templates">
 									{BRANDING_TEMPLATES.map((template) => (
-										<button key={template.key} type="button" className="issue-btn" title={`${template.button_text} — ${template.button_subtext}`} onClick={() => applyBrandingTemplate(template)} disabled={brandingSaving}>{template.label}</button>
+										<button key={template.key} type="button" className="issue-btn" aria-pressed={isTemplateSelected(template)} title={`${template.button_text} — ${template.button_subtext}`} onClick={() => applyBrandingTemplate(template)} disabled={brandingSaving}>{template.label}</button>
 									))}
 								</div>
 							</div>
@@ -986,7 +786,7 @@ function CourierSettings() {
 										const current = brandingDraft.button_width || 'full'
 										const selected = option === 'custom' ? /^\d+px$/.test(current) : current === option
 										return (
-											<button key={option} type="button" className="issue-btn" aria-pressed={selected} onClick={() => { setBrandingDraft((current) => ({ ...current, button_width: option === 'custom' ? '320px' : option })); setBrandingError('') }} disabled={brandingSaving} style={selected ? { background: '#e1e6e4', borderColor: '#9aa5a1', fontWeight: 700 } : undefined}>{option === 'full' ? 'Full' : option === 'compact' ? 'Compact' : 'Custom'}</button>
+											<button key={option} type="button" className="issue-btn" aria-pressed={selected} onClick={() => { setBrandingDraft((current) => ({ ...current, button_width: option === 'custom' ? '320px' : option })); setBrandingError('') }} disabled={brandingSaving}>{option === 'full' ? 'Full' : option === 'compact' ? 'Compact' : 'Custom'}</button>
 										)
 									})}
 									{/^\d+px$/.test(brandingDraft.button_width || '') ? (
@@ -1002,7 +802,7 @@ function CourierSettings() {
 								<span>Logo</span>
 								<div className="policy-method-row" role="radiogroup" aria-label="Button logo">
 									{['none', 'long', 'short'].map((option) => (
-										<button key={option} type="button" className="issue-btn" title={option === 'long' ? 'Long logo' : option === 'short' ? 'Short logo' : 'No logo'} aria-label={option === 'long' ? 'Long logo' : option === 'short' ? 'Short logo' : 'No logo'} aria-pressed={(brandingDraft.button_logo || 'long') === option} onClick={() => { setBrandingDraft((current) => ({ ...current, button_logo: option })); setBrandingError('') }} disabled={brandingSaving} style={(brandingDraft.button_logo || 'long') === option ? { background: '#e1e6e4', borderColor: '#9aa5a1' } : undefined}>
+										<button key={option} type="button" className="issue-btn" title={option === 'long' ? 'Long logo' : option === 'short' ? 'Short logo' : 'No logo'} aria-label={option === 'long' ? 'Long logo' : option === 'short' ? 'Short logo' : 'No logo'} aria-pressed={(brandingDraft.button_logo || 'long') === option} onClick={() => { setBrandingDraft((current) => ({ ...current, button_logo: option })); setBrandingError('') }} disabled={brandingSaving}>
 											{option === 'none' ? (
 												<img src={noLogoIcon} alt="" style={{ height: '26px', width: 'auto' }} />
 											) : (
@@ -1020,39 +820,28 @@ function CourierSettings() {
 						</form>
 					) : (
 						<div className="settings-policy-view">
-							<div className="settings-policy-block">
-								<span>Button text</span>
-								{branding.button_text ? <p className="settings-policy-text">{branding.button_text}</p> : <p className="settings-policy-empty">Default: Pay with EscroSafe</p>}
-							</div>
-							<div className="settings-policy-block">
-								<span>Subtext</span>
-								{branding.button_subtext ? <p className="settings-policy-text">{branding.button_subtext}</p> : <p className="settings-policy-empty">Default subtext</p>}
-							</div>
-							<div className="settings-policy-block">
-								<span>Button colour</span>
-								{branding.button_color ? <p className="settings-policy-text">{branding.button_color}</p> : <p className="settings-policy-empty">Default: #eef1f0</p>}
-							</div>
-							<div className="settings-policy-block">
-								<span>Text colour</span>
-								{branding.button_text_color ? <p className="settings-policy-text">{branding.button_text_color}</p> : <p className="settings-policy-empty">Default: #173d38</p>}
-							</div>
-							<div className="settings-policy-block">
-								<span>Subtext colour</span>
-								{branding.button_subtext_color ? <p className="settings-policy-text">{branding.button_subtext_color}</p> : <p className="settings-policy-empty">Default: #5b6f6a</p>}
-							</div>
-							<div className="settings-policy-block">
-								<span>Button width</span>
-								<p className="settings-policy-text">{branding.button_width === 'compact' ? 'Compact' : (/^\d+px$/.test(branding.button_width || '') ? `Custom (${branding.button_width})` : 'Full (default)')}</p>
-							</div>
-							<div className="settings-policy-block">
-								<span>Logo</span>
-								<p className="settings-policy-text">{branding.button_logo === 'short' ? 'Short logo' : branding.button_logo === 'none' ? 'No logo' : 'Long logo (default)'}</p>
-							</div>
+							{[
+								['Button text', branding.button_text, 'Pay with EscroSafe'],
+								['Subtext', branding.button_subtext, 'Secure UPI payment, held until delivery'],
+								['Button colour', branding.button_color, '#eef1f0', true],
+								['Text colour', branding.button_text_color, '#173d38', true],
+								['Subtext colour', branding.button_subtext_color, '#5b6f6a', true],
+								['Button width', /^\d+px$/.test(branding.button_width || '') ? `Custom (${branding.button_width})` : branding.button_width === 'compact' ? 'Compact' : '', 'Full'],
+								['Logo', branding.button_logo && branding.button_logo !== 'long' ? branding.button_logo : '', 'long'],
+							].map(([label, value, fallback, isColor]) => (
+								<div className="settings-policy-block" key={label}>
+									<span>{label}</span>
+									<p className="settings-policy-text">
+										{isColor ? <i className="branding-swatch" style={{ background: value || fallback }} aria-hidden="true" /> : null}
+										{label !== 'Logo' ? value || fallback : value === 'none' ? 'No logo' : (
+											<img className="branding-logo" src={value === 'short' ? SECUREPAY_SHORT_BUTTON_LOGO_URL : escrosafeLogo} alt={value === 'short' ? 'Short logo' : 'Long logo'} />
+										)}
+										{value ? null : <em className="branding-default">Default</em>}
+									</p>
+								</div>
+							))}
 							<ErrorToast message={brandingError} onClose={() => setBrandingError('')} />
 							{brandingMessage ? <p className="courier-settings-success" role="status">{brandingMessage}</p> : null}
-							<div className="courier-settings-actions settings-policy-actions">
-								<button type="button" onClick={startBrandingEdit}>{branding.button_text || branding.button_color ? 'Edit branding' : 'Customize branding'}</button>
-							</div>
 						</div>
 					)}
 				</>

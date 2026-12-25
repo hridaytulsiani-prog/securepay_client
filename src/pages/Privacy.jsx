@@ -1,6 +1,6 @@
 // Fill these in with the registered details before submitting the Shopify listing.
 // A line is only shown when its value is not empty, so nothing half-written appears publicly.
-const OPERATOR_NAME = ''
+const OPERATOR_NAME = 'EscroSafe'
 const OPERATOR_ADDRESS = ''
 const CONTACT_EMAIL = 'partnerships@escrosafe.com'
 const EFFECTIVE_DATE = '22 December 2026'
@@ -18,7 +18,7 @@ function Privacy() {
     </p>
     {OPERATOR_NAME ? (
       <p>
-        EscroSafe is operated by {OPERATOR_NAME}
+        Service operator: {OPERATOR_NAME}
         {OPERATOR_ADDRESS ? `, ${OPERATOR_ADDRESS}` : ''}.
       </p>
     ) : null}

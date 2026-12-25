@@ -95,14 +95,8 @@ function Notifications() {
 			<div className="dashboard-overview">
 				<div className="dashboard-hero">
 					<div>
-						<p className="dashboard-eyebrow">
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21a2 2 0 0 0 4 0" />
-							</svg>
-							Stay on top of every update
-						</p>
 						<h2 className="dashboard-title">Notifications</h2>
-						<p>All updates about your orders, labels, payments and support in one place.</p>
+						<p>Updates about your orders, labels, payments and support.</p>
 					</div>
 				</div>
 			</div>

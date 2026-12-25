@@ -55,8 +55,10 @@ function ShipmentPdfUploader() {
 		return () => window.clearTimeout(toastTimerId)
 	}, [toast])
 
-	const loadRecords = useCallback(async () => {
-		setIsLoadingRecords(true)
+	// Only the Refresh button shows a loading state. Background reloads (first load, polling while a label
+	// is being checked, reloads after an upload or delete) are silent so the button never flickers on its own.
+	const loadRecords = useCallback(async ({ showLoading = false } = {}) => {
+		if (showLoading) setIsLoadingRecords(true)
 		setRecordsError('')
 
 		try {
@@ -75,7 +77,7 @@ function ShipmentPdfUploader() {
 		} catch (error) {
 			setRecordsError(error.message || 'Unable to load PDF records.')
 		} finally {
-			setIsLoadingRecords(false)
+			if (showLoading) setIsLoadingRecords(false)
 		}
 	}, [updatingRecords])
 
@@ -97,13 +99,19 @@ function ShipmentPdfUploader() {
 		}
 	}, [loadRecords, records])
 
+	// A label that passed no check against an order EscroSafe knows about is "irrelevant", not "rejected":
+	// rejected is only for labels that fail the PDF verification itself.
+	const isIrrelevantOrder = (record) => record?.status !== 'processing' && Boolean(record?.order_id) && record?.order_found === false
+
 	const getMerchantVisibleStatus = (record) => {
+		if (isIrrelevantOrder(record)) return 'IRRELEVANT'
 		if (record?.status === 'approved') return 'ACCEPTED'
 		if (record?.status === 'not_approved') return 'REJECTED'
 		return 'UNDER REVIEW'
 	}
 
 	const getStatusClassName = (record) => {
+		if (isIrrelevantOrder(record)) return 'status-badge status-irrelevant'
 		if (record?.status === 'approved') return 'status-badge status-success'
 		if (record?.status === 'not_approved') return 'status-badge status-rejected'
 		return 'status-badge status-pending'
@@ -116,6 +124,7 @@ function ShipmentPdfUploader() {
 	// Rejected labels arrive with a long backend explanation — the table only
 	// shows the one-line headline, while the full guidance stays on hover.
 	const getMerchantVisibleReason = (record) => {
+		if (isIrrelevantOrder(record)) return 'This order is not in your orders table'
 		if (record?.reason) {
 			const reason = sanitizeBrandText(record.reason)
 			if (/^this looks like a return label/i.test(reason)) {
@@ -475,7 +484,6 @@ function ShipmentPdfUploader() {
 
 
 					<div className="label-type-row">
-						<span className="label-type-label">Label type</span>
 						<div className="label-type-toggle" role="radiogroup" aria-label="Label type">
 							<button type="button" role="radio" aria-checked={labelType === 'normal'} className={`label-type-option${labelType === 'normal' ? ' is-active' : ''}`} onClick={() => { setLabelType('normal'); setSelectedRecordIds([]); setIsBulkDeleteArmed(false); }}>Normal order</button>
 							<button type="button" role="radio" aria-checked={labelType === 'return'} className={`label-type-option${labelType === 'return' ? ' is-active' : ''}`} onClick={() => { setLabelType('return'); setSelectedRecordIds([]); setIsBulkDeleteArmed(false); }}>Returned order</button>
@@ -493,9 +501,9 @@ function ShipmentPdfUploader() {
 						<span className="upload-pdf-picker" aria-hidden="true">
 							<span className="upload-pdf-icon">
 								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<path d="M7 18a5 5 0 0 1 1.2-9.85A6 6 0 0 1 19.5 10.5 3.8 3.8 0 0 1 19 18h-3.5" />
-									<path d="M12 18V11" />
-									<path d="m9 14 3-3 3 3" />
+									<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+									<path d="m17 8-5-5-5 5" />
+									<path d="M12 3v12" />
 								</svg>
 							</span>
 							<em>
@@ -509,10 +517,10 @@ function ShipmentPdfUploader() {
 					</label>
 
 					<div className="tracking-actions-column end-align">
-						<button type="button" onClick={() => void handleUpload()} disabled={isUploading}>
+						<button type="button" className="upload-pdf-btn" onClick={() => void handleUpload()} disabled={isUploading}>
 							{isUploading ? 'Uploading...' : 'Upload PDFs'}
 						</button>
-						<button type="button" className="secondary-btn" onClick={() => void loadRecords()} disabled={isLoadingRecords}>
+						<button type="button" className="secondary-btn" onClick={() => void loadRecords({ showLoading: true })} disabled={isLoadingRecords}>
 							{isLoadingRecords ? 'Refreshing...' : 'Refresh'}
 						</button>
 						{selectedRecordIds.length > 0 ? (
@@ -597,13 +605,6 @@ function ShipmentPdfUploader() {
 								</td>
 								<td>
 									<div className="record-actions">
-										<input
-											type="checkbox"
-											className="record-select"
-											aria-label={`Select ${record.file_name || 'record'} for deletion`}
-											checked={selectedRecordIds.includes(record.id)}
-											onChange={() => toggleSelectRecord(record.id)}
-										/>
 										<button
 											type="button"
 											className={`danger-btn danger-btn-small ${confirmingDeleteId === record.id ? 'is-armed' : ''}`}

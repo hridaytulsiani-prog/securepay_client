@@ -65,7 +65,7 @@ const courierPartners = [
 const omniwareRoles = [
 	{ title: 'Collect prepaid payments by UPI', detail: 'After choosing Cash on Delivery, your buyer can pay upfront using any UPI app. Omniware processes the payment securely, and the order is marked paid only after it is verified, so you can pack and ship with confidence.' },
 	{ title: 'Your order money is held safely', detail: 'While you ship the order, the money stays with the payment aggregator. Your buyer knows the payment is protected until delivery, and you know it has already been paid.' },
-	{ title: 'Get settled to your bank', detail: '12 hours after delivery is confirmed, your payout is released for settlement. Omniware sends it on the next working day to the bank account you verified during KYC, so your money reaches you without manual follow-ups.' },
+	{ title: 'Get settled to your bank', detail: '12 hours after delivery is confirmed, your payout is released for settlement. Omniware sends it on the next working day to your bank account, so your money reaches you without manual follow-ups.' },
 	{ title: 'Verified refunds, with your say', detail: 'When a buyer asks for a refund, EscroSafe first reviews and verifies the request. If your input is needed, we pass it on to you with the details. You also have the option to challenge it, and a challenged request goes through a closer security check before a decision is made.' },
 ]
 
@@ -144,13 +144,10 @@ function LandingPage() {
 						</p>
 						<div className="landing-hero-actions">
 							<Link className="landing-primary-button" to="/register"><svg className="landing-btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="6.5" r="3" /><path d="M2.5 16.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" /><path d="M16 6v5M13.5 8.5h5" /></svg>Get started</Link>
-							<Link className="landing-secondary-link" to="/login">
-								<span>I already have an account</span>
-								<svg className="landing-link-arrow" viewBox="0 0 20 20" aria-hidden="true">
-									<path d="M4 10h11" />
-									<path d="m11 5 5 5-5 5" />
-								</svg>
-							</Link>
+							<p className="landing-hero-question">
+								Have a question?{' '}
+								<button type="button" onClick={() => setBookCallOpen(true)}>Schedule a call with our team</button>
+							</p>
 						</div>
 						<div className="landing-outcome-row" aria-label="EscroSafe prepaid order outcomes">
 							{outcomeItems.map((item) => (
@@ -206,7 +203,7 @@ function LandingPage() {
 					<div className="landing-section-copy">
 						<p className="landing-section-kicker">Our payment aggregator</p>
 						<h2 id="omniware-heading"><span>Payments Powered by</span> <span>Omniware Technologies.</span></h2>
-						<p>EscroSafe works with Omniware Technologies to move money on every prepaid order. EscroSafe tracks the order, Omniware handles the payment.</p>
+						<p>EscroSafe works with Omniware Technologies, an RBI-regulated payment aggregator, to move money on every prepaid order. EscroSafe tracks the order, Omniware handles the payment.</p>
 					</div>
 					<div className="landing-flow-grid">
 						{omniwareRoles.map((role, index) => (

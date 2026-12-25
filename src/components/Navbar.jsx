@@ -3,8 +3,9 @@
 // search on the left/center and notification/settings/account actions
 // pinned to the right. Rendered inside .app-layout by ProtectedRoute as
 // <aside> + <header> siblings of <main class="page-shell">.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import GlobalSearch from './GlobalSearch'
 import NotificationBell from './NotificationBell'
 import escrosafeLogo from '../assets/escrosafe-logo.png'
 import escrosafeShortLogo from '../assets/short-logo-new.png'
@@ -18,10 +19,10 @@ const MAIN_NAV = [
 		keywords: 'home overview stats orders',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<rect x="3" y="3" width="7" height="9" rx="1.5" />
-				<rect x="14" y="3" width="7" height="5" rx="1.5" />
-				<rect x="14" y="12" width="7" height="9" rx="1.5" />
-				<rect x="3" y="16" width="7" height="5" rx="1.5" />
+				<rect x="3" y="3" width="7.5" height="9.5" rx="2" />
+				<rect x="13.5" y="3" width="7.5" height="5.5" rx="2" />
+				<rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2" />
+				<rect x="3" y="15.5" width="7.5" height="5.5" rx="2" />
 			</svg>
 		),
 	},
@@ -32,8 +33,10 @@ const MAIN_NAV = [
 		keywords: 'tracking shipment awb courier status parcel',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z" />
-				<circle cx="12" cy="10" r="2.6" />
+				<path d="M14.5 16V6.5A1.5 1.5 0 0 0 13 5H4a1.5 1.5 0 0 0-1.5 1.5V15a1 1 0 0 0 1 1h1.3M9.2 16h5.6" />
+				<path d="M14.5 9h3.4a1 1 0 0 1 .8.4l2.6 3.4a1 1 0 0 1 .2.6V15a1 1 0 0 1-1 1h-1.3" />
+				<circle cx="7" cy="17" r="2.2" />
+				<circle cx="17" cy="17" r="2.2" />
 			</svg>
 		),
 	},
@@ -44,8 +47,9 @@ const MAIN_NAV = [
 		keywords: 'label pdf shipping upload print',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M12 16V4m0 0 4 4m-4-4L8 8" />
-				<path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+				<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11l-6-6Z" />
+				<path d="M14 2.5v4a2 2 0 0 0 2 2h4" />
+				<path d="M12 18v-6.5m-3 3 3-3 3 3" />
 			</svg>
 		),
 	},
@@ -56,8 +60,9 @@ const MAIN_NAV = [
 		keywords: 'issues refunds complaints disputes claims buyers',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M12 4 2.5 20h19L12 4Z" />
-				<path d="M12 10v4m0 3.5v.5" />
+				<circle cx="9" cy="8" r="4" />
+				<path d="M2.5 21a6.5 6.5 0 0 1 13 0" />
+				<path d="M19 7v5m0 3.5v.01" />
 			</svg>
 		),
 	},
@@ -68,8 +73,8 @@ const MAIN_NAV = [
 		keywords: 'help contact faq assistance',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
-				<path d="M9.5 11h.01M12.5 11h.01M15.5 11h.01" />
+				<path d="M3 13h2.5A1.5 1.5 0 0 1 7 14.500v3A1.500 1.500 0 0 1 5.500 19H5a2 2 0 0 1-2-2v-5a9 9 0 0 1 18 0v5a2 2 0 0 1-2 2h-.500a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500H21" />
+				<path d="M19.5 19v.500a2.500 2.500 0 0 1-2.500 2.500h-4" />
 			</svg>
 		),
 	},
@@ -102,9 +107,9 @@ const GENERAL_NAV = [
 	},
 	{
 		to: '/settings',
-		label: 'Courier Settings',
-		description: 'Couriers and preferences',
-		keywords: 'settings courier preferences configuration gear',
+		label: 'Settings',
+		description: 'Couriers, store connection and policies',
+		keywords: 'settings courier preferences configuration gear store policy refund return branding',
 		icon: (
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
@@ -114,42 +119,31 @@ const GENERAL_NAV = [
 	},
 ]
 
-const SEARCH_INDEX = [...MAIN_NAV, ...GENERAL_NAV]
-
-function matchesQuery(item, query) {
-	const haystack = `${item.label} ${item.description} ${item.keywords} ${item.to}`.toLowerCase()
-	return query
-		.toLowerCase()
-		.split(/\s+/)
-		.filter(Boolean)
-		.every((token) => haystack.includes(token))
+const ACCOUNT_NAV = {
+	to: '/account',
+	label: 'Account',
+	description: 'Profile, password and KYC',
+	keywords: 'account profile password kyc bank settlement vendor details email phone address',
+	icon: (
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="8" r="3.5" />
+			<path d="M4.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
+		</svg>
+	),
 }
+
+const SEARCH_INDEX = [...MAIN_NAV, ...GENERAL_NAV, ACCOUNT_NAV]
 
 function Navbar() {
 	const navigate = useNavigate()
 	const location = useLocation()
 	const accountMenuRef = useRef(null)
-	const searchBoxRef = useRef(null)
 	const [isAccountOpen, setIsAccountOpen] = useState(false)
 	const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 	const [isCollapsed, setIsCollapsed] = useState(false)
-	const [query, setQuery] = useState('')
-	const [isSearchFocused, setIsSearchFocused] = useState(false)
-	const [highlightedIndex, setHighlightedIndex] = useState(0)
 	const user = getUser()
 	const displayName = user?.merchant_name || user?.username || user?.name || user?.merchant_email || user?.email || 'Merchant'
 	const accountInitial = displayName.trim().charAt(0).toUpperCase() || 'M'
-
-	const results = useMemo(() => {
-		const trimmed = query.trim()
-		if (!trimmed) return []
-		return SEARCH_INDEX.filter((item) => matchesQuery(item, trimmed)).slice(0, 6)
-	}, [query])
-	const showResults = isSearchFocused && query.trim().length > 0
-
-	useEffect(() => {
-		setHighlightedIndex(0)
-	}, [query])
 
 	// Close the mobile sidebar on every navigation.
 	useEffect(() => {
@@ -207,37 +201,9 @@ function Navbar() {
 		navigate('/login', { replace: true })
 	}
 
-	const goToResult = (target) => {
-		setQuery('')
-		setIsSearchFocused(false)
-		setIsSidebarOpen(false)
-		searchBoxRef.current?.blur()
-		navigate(target)
-	}
-
-	const handleSearchKeyDown = (event) => {
-		if (event.key === 'ArrowDown' && results.length > 0) {
-			event.preventDefault()
-			setHighlightedIndex((index) => (index + 1) % results.length)
-		} else if (event.key === 'ArrowUp' && results.length > 0) {
-			event.preventDefault()
-			setHighlightedIndex((index) => (index - 1 + results.length) % results.length)
-		} else if (event.key === 'Enter') {
-			const target = results[highlightedIndex] || results[0]
-			if (target) {
-				event.preventDefault()
-				goToResult(target.to)
-			}
-		} else if (event.key === 'Escape') {
-			setQuery('')
-			searchBoxRef.current?.blur()
-		}
-	}
-
-	const renderNavGroup = (items, label) => (
+	const renderNavGroup = (items) => (
 		<div className="sidebar-group">
-			<p className="sidebar-group-label" id={`sidebar-group-${label.toLowerCase()}`}>{label}</p>
-			<ul aria-labelledby={`sidebar-group-${label.toLowerCase()}`}>
+			<ul>
 				{items.map((item) => (
 					<li key={item.to}>
 						<NavLink
@@ -268,17 +234,17 @@ function Navbar() {
 				</div>
 
 				<nav className="sidebar-nav" aria-label="Menu">
-					{renderNavGroup(MAIN_NAV, 'Menu')}
+					{renderNavGroup(MAIN_NAV)}
 				</nav>
 
 				<div className="sidebar-footer">
-					<div className="sidebar-user" title={displayName}>
+					<NavLink to="/account" className="sidebar-user">
 						<span className="sidebar-user-avatar" aria-hidden="true">{accountInitial}</span>
 						<span className="sidebar-user-text">
 							<strong>{displayName}</strong>
 							<span>Merchant account</span>
 						</span>
-					</div>
+					</NavLink>
 				</div>
 				<button
 					type="button"
@@ -311,87 +277,15 @@ function Navbar() {
 					</svg>
 				</button>
 
-				<form
-					className="topbar-search"
-					role="search"
-					aria-label="Search pages and actions"
-					onSubmit={(event) => event.preventDefault()}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true" className="topbar-search-icon">
-						<circle cx="11" cy="11" r="7" />
-						<path d="m20 20-3.5-3.5" />
-					</svg>
-					<label className="visually-hidden" htmlFor="merchant-global-search">Search pages and actions</label>
-					<input
-						ref={searchBoxRef}
-						id="merchant-global-search"
-						type="search"
-						className="topbar-search-input"
-						placeholder="Search pages, orders, settings…"
-						autoComplete="off"
-						value={query}
-						role="combobox"
-						aria-expanded={showResults}
-						aria-controls="merchant-search-results"
-						aria-activedescendant={showResults && results.length > 0 ? `search-result-${highlightedIndex}` : undefined}
-						onChange={(event) => setQuery(event.target.value)}
-						onFocus={() => setIsSearchFocused(true)}
-						onBlur={() => {
-							// Delay so a result click registers before the list closes.
-							window.setTimeout(() => setIsSearchFocused(false), 120)
-						}}
-						onKeyDown={handleSearchKeyDown}
-					/>
-					{query ? (
-						<button
-							type="button"
-							className="topbar-search-clear"
-							aria-label="Clear search"
-							onMouseDown={(event) => event.preventDefault()}
-							onClick={() => {
-								setQuery('')
-								searchBoxRef.current?.focus()
-							}}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-						</button>
-					) : null}
-					{showResults ? (
-						<div className="topbar-search-results" id="merchant-search-results" role="listbox" aria-label="Matching pages">
-							{results.length === 0 ? (
-								<p className="topbar-search-empty">No pages match “{query.trim()}”.</p>
-							) : (
-								results.map((item, index) => (
-									<button
-										key={item.to}
-										id={`search-result-${index}`}
-										type="button"
-										role="option"
-										aria-selected={index === highlightedIndex}
-										className={`topbar-search-result${index === highlightedIndex ? ' is-highlighted' : ''}`}
-										onMouseDown={(event) => event.preventDefault()}
-										onMouseEnter={() => setHighlightedIndex(index)}
-										onClick={() => goToResult(item.to)}
-									>
-										<span className="topbar-search-result-icon" aria-hidden="true">{item.icon}</span>
-										<span className="topbar-search-result-text">
-											<strong>{item.label}</strong>
-											<span>{item.description}</span>
-										</span>
-									</button>
-								))
-							)}
-						</div>
-					) : null}
-				</form>
+				<GlobalSearch pages={SEARCH_INDEX} />
 
 				<div className="topbar-actions">
 					<NotificationBell />
 					<button
 						type="button"
 						className="topbar-icon-button"
-						aria-label="Courier settings"
-						title="Courier settings"
+						aria-label="Settings"
+						title="Settings"
 						onClick={() => navigate('/settings')}
 					>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -412,13 +306,13 @@ function Navbar() {
 						</button>
 						{isAccountOpen ? (
 							<div className="topbar-account-menu" role="menu" aria-label="Account">
-								<div className="topbar-account-profile" role="presentation">
+								<button type="button" className="topbar-account-profile" role="menuitem" onClick={() => { setIsAccountOpen(false); navigate('/account') }}>
 									<span className="topbar-avatar" aria-hidden="true">{accountInitial}</span>
 									<div>
 										<strong>{displayName}</strong>
-										<span>Merchant account</span>
+										<span>View your account</span>
 									</div>
-								</div>
+								</button>
 								<button type="button" className="topbar-account-logout" role="menuitem" onClick={handleLogout}>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
 										<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

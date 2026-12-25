@@ -46,7 +46,7 @@ function ResourcesDropdown() {
 						role="menuitem"
 					>
 						<div className="resources-item-text">
-							<strong>Payment Aggregator Partnership</strong>
+							<strong>EscroSafe Process</strong>
 						</div>
 					</button>
 

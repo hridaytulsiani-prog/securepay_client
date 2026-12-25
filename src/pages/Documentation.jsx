@@ -11,9 +11,9 @@ const EXTENSION_STORE_URL = import.meta.env.VITE_SECUREPAY_EXTENSION_URL || 'htt
 
 const DOC_PAGES = {
 	partnership: {
-		kicker: 'Our payment partner',
-		title: 'Payment Aggregator Partnership',
-		summary: 'Omniware Technologies is our payment partner. Here is how money moves on a prepaid order: how it is collected, held, paid out to you and refunded.',
+		kicker: 'How your money moves',
+		title: 'EscroSafe Process',
+		summary: 'Omniware Technologies, an RBI-regulated payment aggregator, is our payment partner. Here is how money moves on a prepaid order: how it is collected, held, paid out to you and refunded.',
 	},
 	// API documentation hidden for now: /docs/api redirects to the partnership page.
 	// api: {
@@ -42,7 +42,7 @@ const PARTNER_STEPS = [
 	},
 	{
 		title: 'You get paid after delivery',
-		text: 'Your payout is released 12 hours after delivery is confirmed. It is sent on the next working day to the bank account you verified during KYC, with no request or follow-up from you.',
+		text: 'Your payout is released 12 hours after delivery is confirmed. It is sent on the next working day to your bank account, with no request or follow-up from you.',
 		art: paidArt,
 	},
 	{
@@ -93,7 +93,7 @@ function Documentation() {
 					)}
 				</div>
 
-				{/* Payment Aggregator Partnership */}
+				{/* EscroSafe Process */}
 				{page === 'partnership' && (
 					<section className="doc-content-section">
 						<ol className="partner-steps">
@@ -296,16 +296,17 @@ Content-Type: multipart/form-data`}
 						</ol>
 
 						<h2>Using it every day</h2>
-						<dl>
-							<dt>Downloading a label</dt>
-							<dd>Download the label PDF from your courier dashboard as you normally do. It is uploaded and matched to the order.</dd>
-							<dt>If your courier opens a print window</dt>
-							<dd>Save the labels as PDFs into one folder. In the extension, choose that folder and click <b>Upload folder PDFs</b>.</dd>
-							<dt>Checking what was uploaded</dt>
-							<dd><b>Recent downloads</b> in the extension shows each file. If a label was not accepted, the reason is shown next to it.</dd>
-							<dt>If it says Login needed</dt>
-							<dd>Log in to EscroSafe again, then reopen the extension.</dd>
-						</dl>
+						<div className="tip-table-wrap">
+							<table className="tip-table">
+								<thead><tr><th>Situation</th><th>What to do</th></tr></thead>
+								<tbody>
+									<tr><th scope="row">Downloading a label</th><td>Download the label PDF from your courier dashboard as you normally do. It is uploaded and matched to the order.</td></tr>
+									<tr><th scope="row">If your courier opens a print window</th><td>Save the labels as PDFs into one folder. In the extension, choose that folder and click <b>Upload folder PDFs</b>.</td></tr>
+									<tr><th scope="row">Checking what was uploaded</th><td><b>Recent downloads</b> in the extension shows each file. If a label was not accepted, the reason is shown next to it.</td></tr>
+									<tr><th scope="row">If it says Login needed</th><td>Log in to EscroSafe again, then reopen the extension.</td></tr>
+								</tbody>
+							</table>
+						</div>
 					</section>
 				)}
 			</main>

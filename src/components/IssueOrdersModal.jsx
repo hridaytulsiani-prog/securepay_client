@@ -48,8 +48,8 @@ function IssueOrdersModal({ issue, onClose }) {
 							</tr>
 						</thead>
 						<tbody>
-							{issue.orders.map((order) => (
-								<tr key={`${order.merchant_order_id}-${order.awb}`}>
+							{issue.orders.map((order, index) => (
+								<tr key={`${order.merchant_order_id}-${order.awb}-${index}`}>
 									<td className="mono-text">{(order.merchant_order_id || order.order_id) ? <Link className="order-link" to={`/orders/${encodeURIComponent(order.merchant_order_id || order.order_id)}${order.awb ? `?awb=${encodeURIComponent(order.awb)}` : ''}`} state={{ shipment: { orderId: order.merchant_order_id || order.order_id || '', awb: order.awb || '', courier: '', deliveryStatus: order.delivery_status || '', paymentStatus: '', paymentState: '', amount: order.amount ?? '', orderDate: '', customerName: '', customerPhone: '', returnShipment: null } }} title="Open order report">{order.merchant_order_id || order.order_id}</Link> : '-'}</td>
 									<td className="mono-text">{order.awb || '-'}</td>
 									<td>{formatAmount(order.amount)}</td>

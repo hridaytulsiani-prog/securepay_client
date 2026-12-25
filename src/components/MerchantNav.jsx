@@ -26,6 +26,7 @@ function MerchantNav({ className = '', signedIn = false, children }) {
 				</Link>
 				<nav className="landing-nav-actions" aria-label="Account actions">
 					<ResourcesDropdown />
+					{!signedIn && <Link className="landing-login-link" to="/playground"><svg className="landing-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.2" /><path d="M8.3 7l4.7 3-4.7 3z" /></svg>Try the demo</Link>}
 					{!signedIn && sectionLink('contact', <><svg className="landing-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.2" /><path d="M7.9 8a2.2 2.2 0 114 1.2c-.7.6-1.4 1-1.4 1.9M10.5 13.7v.1" /></svg>Help</>)}
 					{signedIn
 						? <button type="button" className="landing-login-link landing-help-link" onClick={() => setBookCallOpen(true)}>{bookCallLabel}</button>

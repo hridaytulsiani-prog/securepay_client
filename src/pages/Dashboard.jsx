@@ -11,6 +11,8 @@ import { CourierLogoCell } from '../components/CourierLogo'
 import { normalizeCourierName } from '../utils/courierLogos'
 import { COURIERS } from '../constants/couriers'
 import RaiseIssueModal from '../components/RaiseIssueModal'
+import DateFilter from '../components/DateFilter'
+import FilterSelect from '../components/FilterSelect'
 
 // Arrays (rather than a single hardcoded path) so loadShipments/trackShipment
 // can try each candidate in turn — a defensive pattern from when the backend
@@ -73,6 +75,11 @@ function formatOrderDate(value) {
 		dateStyle: 'medium',
 		timeStyle: 'short',
 	})
+}
+
+// One colour per value: App.css picks it up from data-chip.
+function chipKey(column, value) {
+	return `${column}-${String(value || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`
 }
 
 function formatChipText(status) {
@@ -260,6 +267,18 @@ function normalizeShipment(record) {
 function isMissingShipment(shipment) {
 	return !String(shipment.awb || '').trim() && !String(shipment.courier || '').trim()
 }
+
+const DELIVERY_STATUS_OPTIONS = [
+	{ value: '', label: 'All statuses' },
+	{ value: 'CREATED', label: 'Created' },
+	{ value: 'WAITING_DELIVERY', label: 'Waiting delivery' },
+	{ value: 'IN_TRANSIT', label: 'In transit' },
+	{ value: 'OUT_FOR_DELIVERY', label: 'Out for delivery' },
+	{ value: 'DELIVERED', label: 'Delivered' },
+	{ value: 'RTO', label: 'RTO / Returned' },
+	{ value: 'CANCELLED', label: 'Cancelled' },
+]
+const PAGE_SIZE_OPTIONS = ['25', '50', '100'].map((size) => ({ value: size, label: size }))
 
 function Dashboard() {
 	const [shipments, setShipments] = useState([])
@@ -705,7 +724,7 @@ function Dashboard() {
 					<div>
 						<p className="dashboard-eyebrow">
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v10A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-10A2.5 2.5 0 0 1 5.5 4Zm2 2A1.5 1.5 0 0 0 6 7.5V9h12V7.5A1.5 1.5 0 0 0 16.5 6h-9ZM6 11v5.5A.5.5 0 0 0 6.5 17h11a.5.5 0 0 0 .5-.5V11h-4v1.25a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V11H6Z" />
+								<path d="M20 4H4v2h16V4Zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1Zm-9 4H6v-4h6v4Z" />
 							</svg>
 							Merchant workspace
 						</p>
@@ -718,7 +737,7 @@ function Dashboard() {
 					<div className="dashboard-stat-card">
 						<span>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M7 3.5h10A2.5 2.5 0 0 1 19.5 6v12a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5Zm1.25 4.25a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5Zm0 3.5a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5Zm0 3.5a.75.75 0 0 0 0 1.5h4.75a.75.75 0 0 0 0-1.5H8.25Z" />
+								<path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2Zm-5 12H9v-2h6v2Zm5-7H4V4h16v3Z" />
 							</svg>
 							Total orders
 						</span>
@@ -727,7 +746,7 @@ function Dashboard() {
 					<div className="dashboard-stat-card">
 						<span>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm4.56 6.44-5.25 5.25a1 1 0 0 1-1.42 0l-2.45-2.45a1 1 0 1 1 1.42-1.42l1.74 1.75 4.54-4.55a1 1 0 1 1 1.42 1.42Z" />
+								<path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h5v-2H4v-6h18V6c0-1.11-.89-2-2-2Zm0 4H4V6h16v2Zm-5.07 11.17-2.83-2.83-1.41 1.41L14.93 22 22 14.93l-1.41-1.41-5.66 5.65Z" />
 							</svg>
 							Paid orders
 						</span>
@@ -736,7 +755,7 @@ function Dashboard() {
 					<div className="dashboard-stat-card">
 						<span>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M12 3a9 9 0 1 0 9 9 9.01 9.01 0 0 0-9-9Zm.85 9.15 2.86 1.71a.9.9 0 0 1-.92 1.54l-3.3-1.98a.9.9 0 0 1-.44-.77V7.8a.9.9 0 0 1 1.8 0v4.35Z" />
+								<path d="M6 2v6l4 4-4 4v6h12v-6l-4-4 4-4V2H6Z" />
 							</svg>
 							Payments pending
 						</span>
@@ -745,7 +764,7 @@ function Dashboard() {
 					<div className="dashboard-stat-card">
 						<span>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M7.5 4.5h9a1 1 0 0 1 0 2h-2.12c.42.45.73.99.89 1.6h1.23a1 1 0 1 1 0 2h-1.23c-.41 1.58-1.76 2.76-3.71 3.05l4.11 4.74a1 1 0 0 1-1.51 1.31l-5.5-6.35A1 1 0 0 1 9.42 11h1.58c1.05 0 1.87-.34 2.22-.9H7.5a1 1 0 1 1 0-2h5.72c-.35-.56-1.17-.9-2.22-.9H7.5a1 1 0 0 1 0-2Z" />
+								<path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8c0 1.1.89 2 2 2h9Zm-9-2h10V8H12v8Zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" />
 							</svg>
 							Payment value
 						</span>
@@ -759,7 +778,7 @@ function Dashboard() {
 					<div className="table-head">
 						<h3>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v12a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18V6a2.5 2.5 0 0 1 2.5-2.5Zm2 4a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h4.5a1 1 0 1 0 0-2H8.5Z" />
+								<path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2Zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm2 14H7v-2h7v2Zm3-4H7v-2h10v2Zm0-4H7V7h10v2Z" />
 							</svg>
 							{orderTab === 'returned' ? 'Returned orders' : orderTab === 'action' ? 'Action required' : 'Order details'}
 						</h3>
@@ -787,49 +806,21 @@ function Dashboard() {
 							</div>
 						</label>
 
-						<label>
-							<span>From date</span>
-							<input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-						</label>
+						<DateFilter label="From date" value={dateFrom} onChange={setDateFrom} />
 
-						<label>
-							<span>To date</span>
-							<input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-						</label>
+						<DateFilter label="To date" value={dateTo} onChange={setDateTo} />
 
-						<label>
-							<span>Courier</span>
-							<select value={courierFilter} onChange={(event) => setCourierFilter(event.target.value)}>
-								<option value="">All couriers</option>
-								{courierOptions.map((item) => (
-									<option value={item.label} key={item.key}>
-										{item.label}
-									</option>
-								))}
-							</select>
-						</label>
+						<FilterSelect
+							label="Courier"
+							variant="list"
+							value={courierFilter}
+							onChange={setCourierFilter}
+							options={[{ value: '', label: 'All couriers' }, ...courierOptions.map((item) => ({ value: item.label, label: item.label }))]}
+						/>
 
-						<label>
-							<span>Delivery status</span>
-							<select value={deliveryStatusFilter} onChange={(event) => setDeliveryStatusFilter(event.target.value)}>
-								<option value="">All statuses</option>
-								<option value="CREATED">Created</option>
-								<option value="IN_TRANSIT">In transit</option>
-								<option value="OUT_FOR_DELIVERY">Out for delivery</option>
-								<option value="DELIVERED">Delivered</option>
-								<option value="RTO">RTO / Returned</option>
-								<option value="CANCELLED">Cancelled</option>
-							</select>
-						</label>
+						<FilterSelect label="Delivery status" variant="list" value={deliveryStatusFilter} onChange={setDeliveryStatusFilter} options={DELIVERY_STATUS_OPTIONS} />
 
-						<label>
-							<span>Rows</span>
-							<select value={pageSize} onChange={(event) => setPageSize(event.target.value)}>
-								<option value="25">25</option>
-								<option value="50">50</option>
-								<option value="100">100</option>
-							</select>
-						</label>
+						<FilterSelect label="Rows" variant="list" align="right" value={pageSize} onChange={setPageSize} options={PAGE_SIZE_OPTIONS} />
 
 						<button type="button" className="dashboard-refresh-btn" onClick={() => void loadShipments()} disabled={isLoading}>
 							{isLoading ? 'Refreshing...' : 'Refresh'}
@@ -875,20 +866,14 @@ function Dashboard() {
 							<strong>{selectedOrderIds.length}</strong> {selectedOrderIds.length === 1 ? 'order' : 'orders'} selected
 						</span>
 						<div className="issue-selection-actions">
-							<button type="button" onClick={() => setSelectedOrderIds([])}>Clear</button>
+							<button type="button" onClick={() => setSelectedOrderIds([])}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Cancel</button>
 							<button type="button" className="issue-btn-primary" onClick={() => setIsIssueOpen(true)}>Report an issue</button>
 						</div>
 					</div>
-				) : (
-					<p className="issue-selection-hint">
-					{orderTab === 'action'
-						? 'These orders have no shipment attached yet — no AWB or courier, which means the shipping-label PDF is still missing. Upload it from the Upload Label page.'
-						: 'Tick orders to report an issue with them, for example a delivered order showing another status, or a delayed payment.'}
-				</p>
-				)}
+				) : null}
 
 				{orderTab === 'returned' ? (
-				<div className="shipments-scroll returned-orders-scroll">
+				<div key="returned" className="shipments-scroll returned-orders-scroll">
 					<table className="shipments-table returned-orders-table" aria-label="Returned orders">
 						<thead>
 							<tr>
@@ -910,8 +895,8 @@ function Dashboard() {
 									</td>
 								</tr>
 							) : null}
-							{visibleRows.map((shipment) => (
-								<tr key={'return-' + (shipment.returnAwb || 'row') + '-' + shipment.orderId}>
+							{visibleRows.map((shipment, index) => (
+								<tr key={'return-' + (shipment.returnAwb || 'row') + '-' + shipment.orderId + '-' + index}>
 									<td className="mono-text">{orderReportLink(shipment, shipment.returnAwb) ? <Link className="order-link" to={orderReportLink(shipment, shipment.returnAwb)} state={{ shipment }} title="Open order report">{shipment.returnAwb || '-'}</Link> : (shipment.returnAwb || '-')}</td>
 									<td className="mono-text">{orderReportLink(shipment, shipment.returnAwb) ? <Link className="order-link" to={orderReportLink(shipment, shipment.returnAwb)} state={{ shipment }} title="Open order report">{shipment.orderId || '-'}</Link> : (shipment.orderId || '-')}</td>
 									<td className="order-date-cell">{formatOrderDate(shipment.returnPickupDate)}</td>
@@ -920,7 +905,7 @@ function Dashboard() {
 										<CourierLogoCell courier={shipment.returnCourier} />
 									</td>
 									<td>
-										<span className={getDeliveryStatusClass(shipment.returnStatus)}>
+										<span className={getDeliveryStatusClass(shipment.returnStatus)} data-chip={chipKey('ship', shipment.returnStatus)}>
 											{formatChipText(shipment.returnStatus)}
 										</span>
 									</td>
@@ -944,7 +929,7 @@ function Dashboard() {
 					</table>
 				</div>
 				) : (
-				<div className="shipments-scroll">
+				<div key="orders" className="shipments-scroll">
 						<table className="shipments-table merchant-orders-table" aria-label="Shipments table">
 						<thead>
 							<tr>
@@ -980,8 +965,8 @@ function Dashboard() {
 								</tr>
 							) : null}
 
-							{visibleRows.map((shipment) => (
-								<tr key={`${shipment.orderId || 'row'}-${shipment.awb || 'noawb'}-${shipment.absoluteIndex}`} className={selectedOrderIds.includes(shipment.orderId) ? 'is-selected' : ''}>
+							{visibleRows.map((shipment, index) => (
+								<tr key={`${shipment.orderId || 'row'}-${shipment.awb || 'noawb'}-${shipment.absoluteIndex}-${index}`} className={selectedOrderIds.includes(shipment.orderId) ? 'is-selected' : ''}>
 									<td className="issue-check-cell">
 										<input
 											type="checkbox"
@@ -994,18 +979,18 @@ function Dashboard() {
 									<td className="mono-text">{orderReportLink(shipment) ? <Link className="order-link" to={orderReportLink(shipment)} state={{ shipment }} title="Open order report">{shipment.awb || '-'}</Link> : (shipment.awb || '-')}</td>
 									<td className="mono-text">{orderReportLink(shipment) ? <Link className="order-link" to={orderReportLink(shipment)} state={{ shipment }} title="Open order report">{shipment.orderId || '-'}</Link> : (shipment.orderId || '-')}</td>
 									<td>
-										<span className={getOrderType(shipment) === 'Return order' ? 'status-badge status-pending' : 'status-badge status-neutral'}>
+										<span className={getOrderType(shipment) === 'Return order' ? 'status-badge order-type-chip is-return' : 'status-badge order-type-chip is-normal'}>
 											{getOrderType(shipment)}
 										</span>
 									</td>
 									<td className="order-date-cell">{formatOrderDate(shipment.orderDate)}</td>
 									<td>
-										<span className={getStatusClass(shipment.paymentStatus)}>
+										<span className={getStatusClass(shipment.paymentStatus)} data-chip={chipKey('pay', shipment.paymentStatus)}>
 											{String(shipment.paymentStatus || '-').toUpperCase()}
 										</span>
 									</td>
 									<td>
-										<span className="status-badge status-pending">
+										<span className="status-badge status-pending" data-chip={chipKey('stage', shipment.paymentState)}>
 											{formatChipText(shipment.paymentState)}
 										</span>
 									</td>
@@ -1014,7 +999,7 @@ function Dashboard() {
 										<CourierLogoCell courier={shipment.courier} />
 									</td>
 									<td>
-										<span className={getDeliveryStatusClass(shipment.deliveryStatus)}>
+										<span className={getDeliveryStatusClass(shipment.deliveryStatus)} data-chip={chipKey('ship', shipment.deliveryStatus)}>
 											{formatChipText(shipment.deliveryStatus)}
 										</span>
 									</td>

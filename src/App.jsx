@@ -13,6 +13,7 @@ import CourierSettings from './pages/CourierSettings'
 import Support from './pages/Support'
 import CustomerIssues from './pages/CustomerIssues'
 import Notifications from './pages/Notifications'
+import Account from './pages/Account'
 // Hidden: the order flow now lives in the separate merchant-store/ app.
 // import CreateOrder from './pages/CreateOrder'
 // import Cart from './pages/Cart'
@@ -23,9 +24,10 @@ import CheckoutRoute from './pages/CheckoutRoute'
 import Documentation from './pages/Documentation'
 import Terms from './pages/Terms'
 import CustomerTerms from './pages/CustomerTerms'
-import PaymentResult from './pages/PaymentResult'
 import Privacy from './pages/Privacy'
+import PaymentResult from './pages/PaymentResult'
 import OrderReport from './pages/OrderReport'
+import Playground from './pages/Playground'
 import DemoPayment from './pages/DemoPayment'
 import DemoPaymentQr from './pages/DemoPaymentQr'
 import DemoPaymentSuccess from './pages/DemoPaymentSuccess'
@@ -113,10 +115,11 @@ function App() {
       />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/playground" element={<Playground />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/customer-terms" element={<CustomerTerms />} />
-      <Route path="/enquiry" element={<Enquiry />} />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/enquiry" element={<Enquiry />} />
       <Route path="/customer" element={<CustomerTrust />} />
       <Route path="/report-issue" element={<ReportIssue />} />
       <Route path="/docs/:page?" element={<Documentation />} />
@@ -141,6 +144,7 @@ function App() {
         <Route path="/customer-issues" element={<CustomerIssues />} />
         <Route path="/orders/:orderId" element={<OrderReport />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/account" element={<Account />} />
       </Route>
 
       <Route

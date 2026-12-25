@@ -3,9 +3,26 @@ import { STORE_PLATFORMS, WORDPRESS_PLUGIN_ZIP_URL } from '../constants/storePla
 import wordpressMark from '../assets/platforms/wordpress-mark.png'
 import wooMark from '../assets/platforms/woo-primary.png'
 import shopifyMark from '../assets/platforms/shopify-mark.svg'
+import customMark from '../assets/platforms/custom-code.svg'
 
 // Four-way choice: custom-built site / WordPress / WooCommerce / Shopify.
-const PLATFORM_MARKS = { wordpress: wordpressMark, woocommerce: wooMark, shopify: shopifyMark }
+const PLATFORM_MARKS = { manual: customMark, wordpress: wordpressMark, woocommerce: wooMark, shopify: shopifyMark }
+// The chosen website type shown as one card (used in Settings, with a button to change it).
+export function StorePlatformSummary({ value, action, description }) {
+	const platform = STORE_PLATFORMS.find((item) => item.key === value) || STORE_PLATFORMS[0]
+	return (
+		<div className="store-platform-summary">
+			<span className="store-platform-option-icon" aria-hidden="true"><img src={PLATFORM_MARKS[platform.key]} alt="" /></span>
+			<span className="store-platform-option-copy">
+				<small>Your website is built with</small>
+				<strong>{platform.label}</strong>
+				{description ? <span className="store-platform-description">{description}</span> : null}
+			</span>
+			{action}
+		</div>
+	)
+}
+
 export function StorePlatformPicker({ value, onChange }) {
 	return (
 		<div className="store-platform-picker" role="radiogroup" aria-label="How is your website built?">
@@ -19,11 +36,7 @@ export function StorePlatformPicker({ value, onChange }) {
 					onClick={() => onChange(platform.key)}
 				>
 					<span className="store-platform-option-icon" aria-hidden="true">
-						{platform.key === 'manual' ? (
-							<svg viewBox="0 0 24 24"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5M14 4l-4 16" /></svg>
-						) : (
-							<img src={PLATFORM_MARKS[platform.key]} alt="" />
-						)}
+						<img src={PLATFORM_MARKS[platform.key]} alt="" />
 					</span>
 					<span className="store-platform-option-copy">
 						<strong>{platform.label}</strong>

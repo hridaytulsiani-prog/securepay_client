@@ -5,7 +5,7 @@ import { getCourierPreferences, getMerchantKyc, saveCourierPreferences, updateMe
 import { BLUE_DART_PLANS, COURIERS } from '../constants/couriers'
 import { clearAuthSession, getUser } from '../utils/storage'
 import { clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress } from '../utils/onboardingProgress'
-import { STORE_PLATFORMS, readStoredStorePlatform, storeStorePlatform } from '../constants/storePlatforms'
+import { readStoredStorePlatform, storeStorePlatform } from '../constants/storePlatforms'
 import { CourierLogoCell } from './CourierLogo'
 import { StorePlatformPicker } from './StoreIntegration'
 import chromeLogo from '../assets/platforms/chrome-logo.svg'
@@ -101,7 +101,7 @@ function CourierSetupModal() {
 					ifsc_code: details.ifsc_code || '',
 					bank_name: details.bank_name || '',
 					bank_branch: details.bank_branch || '',
-					activate_bharat_qr: Boolean(details.bharat_qr_requested),
+					activate_bharat_qr: false,
 				}))
 				if (data.status === 'PENDING' || data.status === 'APPROVED') {
 					setCompletedSteps((current) => current.includes('kyc') ? current : [...current, 'kyc'])
@@ -257,10 +257,6 @@ function CourierSetupModal() {
 		}
 		if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(kyc.ifsc_code)) {
 			setKycError('Enter a valid 11-character IFSC code.')
-			return
-		}
-		if (kyc.activate_bharat_qr && !/^\d{12}$/.test(kyc.aadhar_number)) {
-			setKycError('Enter the 12-digit Aadhaar number required for Bharat QR.')
 			return
 		}
 
@@ -424,7 +420,7 @@ function CourierSetupModal() {
 						<strong>EscroSafe Chrome extension</strong>
 						<p>Connect courier PDF label downloads with your EscroSafe merchant workspace. Install it once in the signed-in Chrome browser used by your operations team.</p>
 					</div>
-					<a className="onboarding-extension-install" href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer">Install extension <span aria-hidden="true">↗</span></a>
+					<a className="onboarding-extension-install" href={EXTENSION_STORE_URL} target="_blank" rel="noreferrer"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12" /></svg>Install extension</a>
 				</div>
 				<div className="onboarding-info-grid onboarding-extension-benefits">
 					<div><span>01</span><strong>Install once</strong><p>Add the extension to the browser used to download courier labels.</p></div>
@@ -433,7 +429,7 @@ function CourierSetupModal() {
 				</div>
 				<div className="courier-setup-footer">
 					<button type="button" className="secondary-button" onClick={() => setStepIndex(2)}>Back</button>
-					<p>The browser extension is optional and can be installed later.</p>
+					<span />
 					<ErrorToast message={error} onClose={() => setError('')} />
 					<button type="button" className="primary-button" onClick={finishOnboarding} disabled={saving}>{saving ? 'Finishing...' : 'Finish onboarding'}</button>
 				</div>
@@ -442,13 +438,6 @@ function CourierSetupModal() {
 	}
 
 	function renderStoreStep() {
-		const platform = STORE_PLATFORMS.find((item) => item.key === storePlatform) || STORE_PLATFORMS[0]
-		const details = {
-			manual: 'You will get a short snippet to paste on your website. The Pay with EscroSafe button then appears where you place it.',
-			wordpress: 'You will get the EscroSafe plugin for WordPress. Install it, then add a shortcode where the Pay with EscroSafe button should appear.',
-			woocommerce: 'You will get the EscroSafe plugin for WooCommerce. Install it and Pay with EscroSafe is added to your checkout automatically.',
-			shopify: 'You will get a Pay button link plus a pixel and a webhook. Add them in Shopify and Pay with EscroSafe appears on your Thank You page.',
-		}
 		return (
 			<div>
 				<div className="courier-setup-header">
@@ -457,12 +446,9 @@ function CourierSetupModal() {
 					<p>This lets us show the easiest way to add Pay with EscroSafe to your store.</p>
 				</div>
 				<StorePlatformPicker value={storePlatform} onChange={chooseStorePlatform} />
-				<div className="onboarding-callout">
-					<p><strong>{platform.label}.</strong> {details[platform.key]}</p>
-				</div>
 				<div className="courier-setup-footer">
 					<button type="button" className="secondary-button" onClick={() => setStepIndex(0)}>Back</button>
-					<p>Your website selection is saved automatically.</p>
+					<span />
 					<button type="button" className="primary-button" onClick={() => markStepComplete(1, 2)}>Save and next</button>
 				</div>
 			</div>
@@ -478,13 +464,6 @@ function CourierSetupModal() {
 					<p>Enter the same vendor and settlement information used in Account settings. Your completed KYC is submitted securely for review.</p>
 				</div>
 				<form className="settings-kyc-form onboarding-kyc-demo" onSubmit={submitOnboardingKyc} autoComplete="off" aria-label="Merchant KYC form">
-					<div className="onboarding-kyc-demo-heading">
-						<div>
-							<span>Merchant KYC</span>
-							<strong>Vendor registration and settlement account</strong>
-						</div>
-						<small>Your KYC status remains available in Account settings.</small>
-					</div>
 					<div className="settings-kyc-stepper" role="tablist" aria-label="KYC progress">
 						<button type="button" className={`settings-kyc-step${kycStep === 1 ? ' is-active' : ' is-complete'}`} role="tab" aria-selected={kycStep === 1} onClick={() => setKycStep(1)}><span>{kycStep === 2 ? '✓' : '1'}</span><strong>Vendor details</strong></button>
 						<button type="button" className={`settings-kyc-step${kycStep === 2 ? ' is-active' : ' is-locked'}`} role="tab" aria-selected={kycStep === 2} aria-disabled={kycStep === 1} disabled={kycStep === 1} onClick={() => setKycStep(2)}><span>2</span><strong>Settlement account</strong></button>
@@ -497,7 +476,7 @@ function CourierSetupModal() {
 							<label><span>Vendor PAN *</span><input type="text" required maxLength={10} value={kyc.vendor_pan} onChange={(event) => updateKyc('vendor_pan', event.target.value.toUpperCase())} placeholder="ABCDE1234F" /></label>
 							<label className="onboarding-kyc-wide"><span>Registered business address *</span><textarea required rows="2" value={kyc.vendor_contact_address} onChange={(event) => updateKyc('vendor_contact_address', event.target.value)} placeholder="Enter the complete registered business address" /></label>
 							<ErrorToast message={kycError} onClose={() => setKycError('')} />
-							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setStepIndex(1)}>Back</button><p>Complete all vendor details before adding your settlement account.</p><button type="submit">Continue</button></div>
+							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setStepIndex(1)}>Back</button><button type="submit">Continue</button></div>
 						</div>
 					) : (
 						<div className="settings-kyc-fields" key="settlement-account">
@@ -505,11 +484,9 @@ function CourierSetupModal() {
 							<label><span>Bank account number *</span><input type="text" required name="onboardingSettlementAccountNumber" inputMode="numeric" autoComplete="new-password" spellCheck="false" value={kyc.account_number} onChange={(event) => updateKyc('account_number', event.target.value.replace(/\D/g, ''))} placeholder="Enter bank account number" /></label>
 							<label><span>IFSC code *</span><input type="text" required maxLength={11} value={kyc.ifsc_code} onChange={(event) => updateKyc('ifsc_code', event.target.value.toUpperCase())} placeholder="ABCD0123456" /></label>
 							<label><span>Bank name *</span><input type="text" required value={kyc.bank_name} onChange={(event) => updateKyc('bank_name', event.target.value)} placeholder="Bank name" /></label>
-							<label><span>Bank branch (optional)</span><input type="text" value={kyc.bank_branch} onChange={(event) => updateKyc('bank_branch', event.target.value)} placeholder="Bank branch" /></label>
-							<label className="settings-kyc-consent"><input type="checkbox" checked={kyc.activate_bharat_qr} onChange={(event) => updateKyc('activate_bharat_qr', event.target.checked)} /><span>Request a Bharat QR</span></label>
-							{kyc.activate_bharat_qr ? <label><span>Aadhaar number required for Bharat QR *</span><input type="password" required inputMode="numeric" maxLength={12} autoComplete="off" value={kyc.aadhar_number} onChange={(event) => updateKyc('aadhar_number', event.target.value.replace(/\D/g, ''))} placeholder="12 digit Aadhaar number" /><small>Used only for verification and not retained by EscroSafe.</small></label> : null}
+							<label><span>Bank branch *</span><input type="text" required value={kyc.bank_branch} onChange={(event) => updateKyc('bank_branch', event.target.value)} placeholder="Bank branch" /></label>
 							<ErrorToast message={kycError} onClose={() => setKycError('')} />
-							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setKycStep(1)}>Back</button><p>Your bank details are transferred securely and sensitive values are not shown again.</p><button type="submit" disabled={kycSaving}>{kycSaving ? 'Submitting...' : 'Submit KYC and continue'}</button></div>
+							<div className="settings-kyc-actions onboarding-kyc-demo-actions"><button type="button" className="settings-kyc-back" onClick={() => setKycStep(1)}>Back</button><button type="submit" disabled={kycSaving}>{kycSaving ? 'Submitting...' : 'Submit KYC and continue'}</button></div>
 						</div>
 					)}
 				</form>
