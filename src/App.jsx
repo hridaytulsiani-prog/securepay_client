@@ -28,7 +28,6 @@ import Privacy from './pages/Privacy'
 import PaymentResult from './pages/PaymentResult'
 import OrderReport from './pages/OrderReport'
 import Playground from './pages/Playground'
-import HowItWorks from './pages/HowItWorks'
 import DemoPayment from './pages/DemoPayment'
 import DemoPaymentQr from './pages/DemoPaymentQr'
 import DemoPaymentSuccess from './pages/DemoPaymentSuccess'
@@ -117,7 +116,6 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/playground" element={<Playground />} />
-      <Route path="/how-it-works" element={<HowItWorks />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/customer-terms" element={<CustomerTerms />} />
       <Route path="/privacy" element={<Privacy />} />
