@@ -38,7 +38,9 @@ for (const path of Object.keys(PUBLIC_PAGES)) {
   }
   const page = readFileSync(file, 'utf8')
   if (!page.includes('<div id="root"></div>')) throw new Error(`prerender: no empty #root in ${file}`)
-  writeFileSync(file, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`))
+  // Cloudflare rewrites email addresses in HTML into a /cdn-cgi/ link that crawlers see as a 404.
+  // These two comments switch that off for the part between them.
+  writeFileSync(file, page.replace('<div id="root"></div>', () => `<div id="root"><!--email_off-->${html}<!--/email_off--></div>`))
 }
 
 rmSync(temporary, { recursive: true, force: true })

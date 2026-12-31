@@ -942,6 +942,8 @@ function CustomerTrust({ initialLanguage = 'en' }) {
 				<span>© {new Date().getFullYear()} EscroSafe.</span>
 				<a href={`${MERCHANT_SITE_URL}/customer-terms`}>{t('Terms & Conditions')}</a>
 				<a href={`${MERCHANT_SITE_URL}/privacy`}>{t('Privacy Policy')}</a>
+				{/* A real link to the other language, so visitors and search engines can reach that page. */}
+				<a href={language === 'hi' ? '/customer' : '/hi/customer'} hrefLang={language === 'hi' ? 'en' : 'hi'}>{language === 'hi' ? 'English' : 'हिंदी'}</a>
 				{process.env.GA_ID ? <button type="button" className="buyer-footer-button" onClick={resetAnalyticsChoice}>{t('Cookie settings')}</button> : null}
 			</footer>
 		</div>
