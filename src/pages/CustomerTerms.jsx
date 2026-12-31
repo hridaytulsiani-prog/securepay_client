@@ -83,6 +83,7 @@ function CustomerTerms() {
     <p>Escalation contact: [designated escalation email or link and escalation procedure].</p>
     <p>Privacy notice and contact: [public privacy-notice link and privacy contact].</p>
     <p>Merchant and Payment Partner: the legal names, applicable customer-facing terms, support and grievance links, and payment/refund processing information disclosed at checkout and in your order record.</p>
+      <p className="legal-home"><a href="/">Back to EscroSafe home</a></p>
       </article>
     </main>
   )

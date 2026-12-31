@@ -7,7 +7,7 @@ import Privacy from './pages/Privacy'
 import Terms from './pages/Terms'
 import CustomerTerms from './pages/CustomerTerms'
 
-export { PUBLIC_PAGES } from './routeMeta'
+export { PRIVATE_PAGES, PUBLIC_PAGES } from './routeMeta'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function render(url) {

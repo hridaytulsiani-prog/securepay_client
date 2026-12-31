@@ -74,6 +74,7 @@ function Privacy() {
 
     <h2>10 Contact</h2>
     <p>Questions or requests about privacy: {CONTACT_EMAIL}</p>
+      <p className="legal-home"><a href="/">Back to EscroSafe home</a></p>
       </article>
     </main>
   )

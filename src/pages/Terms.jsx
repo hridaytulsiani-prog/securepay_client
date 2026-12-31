@@ -122,6 +122,7 @@ function Terms() {
     </table>
     <p>Accepted for the Merchant: [name, designation, date and signature or recorded electronic acceptance].</p>
     <p>Accepted for EscroSafe: [name, designation, date and acceptance record].</p>
+      <p className="legal-home"><a href="/">Back to EscroSafe home</a></p>
       </article>
     </main>
   )

@@ -16697,3 +16697,6 @@ body:has(.doc-page) { background: #fff; }
 .app-layout .shipments-table[aria-label="PDF validation records table"] td button.secondary-btn:hover:not(:disabled) { border-color: #0f302c; background: #0f302c; color: #fff; }
 .app-layout .shipments-table[aria-label="PDF validation records table"] td button.danger-btn { border: 1px solid #8f1d1d; background: #8f1d1d; color: #fff; font-weight: 500; box-shadow: none; transform: none; }
 .app-layout .shipments-table[aria-label="PDF validation records table"] td button.danger-btn:hover:not(:disabled) { border-color: #741616; background: #741616; color: #fff; }
+
+/* "Back to home" belongs to the page, not to the same text shown in a pop-up. */
+.legal-popup .legal-home { display: none; }
