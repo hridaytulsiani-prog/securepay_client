@@ -7,6 +7,10 @@ const nextConfig = {
   async redirects() {
     return [{ source: '/', destination: '/customer', permanent: false }]
   },
+  env: {
+      POSTHOG_KEY: process.env.POSTHOG_KEY || '',
+      POSTHOG_HOST: process.env.POSTHOG_HOST || '',
+    },
   // Same job as the proxy block in the Vite config: the contact form posts to
   // /adminpanel/contact/ on this origin, and Next forwards it to Django.
   async rewrites() {
