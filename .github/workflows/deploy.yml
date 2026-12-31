@@ -59,6 +59,10 @@ jobs:
           VITE_SECUREPAY_BUTTON_CONFIG_URL: ${{ secrets.VITE_SECUREPAY_BUTTON_CONFIG_URL }}
           # Optional. Default: Chrome Web Store search for "SecurePay Label Uploader"
           VITE_SECUREPAY_EXTENSION_URL: ${{ secrets.VITE_SECUREPAY_EXTENSION_URL }}
+          # PostHog page analytics. The project token is public (it ships in the
+          # browser bundle), so it is not a secret.
+          VITE_POSTHOG_KEY: phc_oPpHQJ4yAP6f8VroqKfTPtcQi2PPzFxNVw8hhJxpcdp7
+          VITE_POSTHOG_HOST: https://t.escrosafe.com
 
 #       - name: Upload to S3
 #         env:
