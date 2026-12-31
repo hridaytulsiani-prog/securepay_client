@@ -18,7 +18,7 @@ const csp = [
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com",
   "media-src 'self' blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} https://t.escrosafe.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${dev ? ' ws: http://localhost:8000' : ''}`,
+  `connect-src 'self' ${apiOrigin} https://t.escrosafe.com https://www.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${dev ? ' ws: http://localhost:8000' : ''}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

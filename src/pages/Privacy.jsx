@@ -34,7 +34,7 @@ function Privacy() {
     <p><strong>2.4 Technical data: </strong>standard server logs such as IP address and request time, used to keep the service secure.</p>
 
     <h2>3 Website analytics and cookies</h2>
-    <p><strong>3.1 </strong>We count page visits and time on page with PostHog, and on our buyer website with Vercel Web Analytics. We do not record clicks, form entries or your screen. Order numbers and secure link codes are removed from page addresses before PostHog or Google receives them.</p>
+    <p><strong>3.1 </strong>We count page visits and time on page with PostHog, and on our buyer website with Vercel Web Analytics. We do not record clicks, form entries or your screen. Order numbers and secure link codes are removed from page addresses before PostHog receives them, and Google Analytics does not run on pages whose address contains them.</p>
     <p><strong>3.2 </strong>PostHog keeps a random identifier in your browser so that repeat visits are counted once.</p>
     <p><strong>3.3 </strong>Google Analytics runs only if you press Accept on the cookie notice. It then stores cookies whose names begin with "_ga" and sends Google the page visited, the page you came from, your browser and device type and an approximate location. We keep Google's advertising features turned off.</p>
     <p><strong>3.4 </strong>You can change your choice at any time with "Cookie settings" at the bottom of our home pages, or by clearing your browser's cookies.</p>

@@ -3,6 +3,9 @@
 const CHOICE_KEY = 'es-analytics-consent'
 // No banner over a payment page.
 const NO_BANNER = /^\/checkout(\/|$)/
+// Google reads the address bar itself, whatever address the code hands it. So it must never run while the
+// address holds an order number or a secret link code. Only these may follow the "?".
+const MARKETING = /^(utm_\w+|gclid|gclsrc|gbraid|wbraid|fbclid|msclkid|srsltid|_gl)$/
 
 function readChoice() {
   try { return window.localStorage.getItem(CHOICE_KEY) } catch { return null }
@@ -29,47 +32,43 @@ export function resetAnalyticsChoice() {
 export function startGoogleAnalytics({ id, clean, appFor, privacyUrl }) {
   if (!id || typeof window === 'undefined') return
   let loaded = false
-  let banner = null
   let lastPage = ''
-  let referrer = document.referrer ? clean(document.referrer) : ''
+  let banner = null
+  // Stays true until the next full page load: Google would report the earlier address as the referrer.
+  let sawPrivate = false
 
   function gtag() { window.dataLayer.push(arguments) }
 
-  function pageView() {
-    if (!loaded) return
-    const page = clean(window.location.href)
-    if (page === lastPage) return
-    if (lastPage) referrer = lastPage
-    lastPage = page
-    // Set first, so events Google sends by itself never carry the raw address.
-    gtag('set', { page_location: page, page_referrer: referrer })
-    // Wait for the page to set its title.
-    window.setTimeout(() => {
-      gtag('event', 'page_view', {
-        page_location: page,
-        page_referrer: referrer,
-        page_title: document.title,
-        app: appFor(window.location.pathname),
-      })
-    }, 300)
+  function isPrivate(address) {
+    const url = new URL(address, window.location.href)
+    const path = url.origin + url.pathname
+    return clean(path) !== path
+      || [...url.searchParams.keys()].some((name) => !MARKETING.test(name))
+      || !/^(#[A-Za-z-]*)?$/.test(url.hash)
+  }
+
+  function check(address) {
+    const site = window.location.hostname.split('.').slice(-2).join('.')
+    const from = document.referrer && new URL(document.referrer)
+    if (isPrivate(address) || (from && from.hostname.endsWith(site) && isPrivate(from.href))) sawPrivate = true
+    // Google's own switch: nothing is sent while it is true.
+    window[`ga-disable-${id}`] = sawPrivate
   }
 
   function load() {
-    if (loaded) return
+    check(window.location.href)
+    if (loaded || sawPrivate) return
     loaded = true
+    lastPage = window.location.href
     window.dataLayer = window.dataLayer || []
     gtag('js', new Date())
-    gtag('set', { page_location: clean(window.location.href), page_referrer: referrer })
-    gtag('config', id, {
-      send_page_view: false,
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-    })
+    gtag('set', { app: appFor(window.location.pathname) })
+    // Google sends the first page view itself; later ones are sent below.
+    gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false })
     const script = document.createElement('script')
     script.async = true
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`
     document.head.appendChild(script)
-    pageView()
   }
 
   // Room below the page while the notice is open, so it does not cover the footer.
@@ -118,14 +117,31 @@ export function startGoogleAnalytics({ id, clean, appFor, privacyUrl }) {
     document.body.style.paddingBottom = `${banner.offsetHeight + 24}px`
   }
 
+  // A route change inside the app. "Page changes based on browser history events" is switched off in the
+  // Google Analytics settings, otherwise these would be counted twice.
+  function pageView() {
+    if (!loaded || sawPrivate || window.location.href === lastPage) return
+    lastPage = window.location.href
+    // Wait for the page to set its title.
+    window.setTimeout(() => {
+      if (window.location.href !== lastPage || sawPrivate) return
+      gtag('set', { app: appFor(window.location.pathname) })
+      gtag('event', 'page_view', { page_location: lastPage, page_title: document.title })
+    }, 300)
+  }
+
   function onNavigate() {
+    check(window.location.href)
     pageView()
+    if (readChoice() === 'yes') load()
     showBanner()
   }
 
+  // Added before Google's script, so the switch is already set when Google looks at a new address.
   for (const method of ['pushState', 'replaceState']) {
     const original = window.history[method]
     window.history[method] = function (...args) {
+      if (args[2]) check(args[2])
       const result = original.apply(this, args)
       // Later, so this never runs in the middle of a React update.
       window.setTimeout(onNavigate, 0)
@@ -133,6 +149,7 @@ export function startGoogleAnalytics({ id, clean, appFor, privacyUrl }) {
     }
   }
   window.addEventListener('popstate', onNavigate)
+  check(window.location.href)
 
   if (readChoice() === 'yes') load()
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showBanner)
