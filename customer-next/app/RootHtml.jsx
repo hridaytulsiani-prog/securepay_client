@@ -1,10 +1,12 @@
+// The page shell shared by the root layouts. Each language has its own layout so that
+// <html lang> is right in the HTML the server sends.
 import { Analytics } from '@vercel/analytics/next'
 import './index.css'
 import './App.css'
 
-export default function RootLayout({ children }) {
+export default function RootHtml({ lang, children }) {
   return (
-    <html lang="en">
+    <html lang={lang}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
