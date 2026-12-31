@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import escrosafeLogo from '../../assets/escrosafe-logo.png'
 import PaymentFlowDiagram from '../../components/PaymentFlowDiagram'
 import PostPayArt from '../../components/PostPayArt'
+import { resetAnalyticsChoice } from '../../lib/ga'
+import { FAQ_ITEMS } from './faq'
 
 // This app only serves /customer, so "For merchants" and Terms live on the
 // merchant site. A bare "/" here would redirect straight back to /customer.
@@ -82,6 +84,8 @@ const HINDI_TRANSLATIONS = {
 	"Thanks! Your message has been sent. We'll get back to you soon.": 'धन्यवाद! आपका संदेश भेज दिया गया है। हम जल्द आपसे संपर्क करेंगे।',
 	'Could not send your message. Please try again.': 'आपका संदेश नहीं भेजा जा सका। कृपया फिर कोशिश करें।',
 	'Terms & Conditions': 'नियम और शर्तें',
+	'Privacy Policy': 'गोपनीयता नीति',
+	'Cookie settings': 'कुकी सेटिंग',
 	'Video coming soon': 'वीडियो जल्द आ रहा है',
 	'Pay online': 'ऑनलाइन भुगतान करें',
 	'Choose EscroSafe at checkout and complete your payment securely.': 'चेकआउट पर EscroSafe चुनें और सुरक्षित रूप से भुगतान पूरा करें।',
@@ -164,46 +168,6 @@ const timelineSteps = [
 	},
 ]
 
-// Answers for these 5 questions are the merchant's own official FAQ copy
-// (provided verbatim, not written from the codebase), except "How does
-// EscroSafe know it was delivered?" which stays as originally written.
-// `answer` is an array of paragraphs so multi-paragraph answers render as
-// separate <p> tags instead of one run-on block.
-const FAQ_ITEMS = [
-	{
-		question: 'Is my payment actually safe?',
-		answer: [
-			"When you choose EscroSafe, your payment is collected by an RBI-authorised payment aggregator. Under RBI rules, the aggregator keeps collected funds in an escrow account with a scheduled commercial bank in India. That account is managed by the payment aggregator; the money is not held in EscroSafe's bank account or paid straight to the seller.",
-			"The seller is paid after delivery is verified and you confirm that you've received the parcel. If delivery fails, the payment is refunded through the payment partner. In case of dispute, our customer support team investigates the issue and reaches a decision.",
-		],
-	},
-	{
-		question: 'Do I need to create an account?',
-		answer: [
-			"No. Just choose EscroSafe at the seller's checkout. We'll send you a secure link when it's time to confirm delivery.",
-		],
-	},
-	{
-		question: 'How will I know where my order is?',
-		answer: [
-			"You can track it through the courier link provided for your order. EscroSafe also checks the shipment's delivery status so we know when to ask for your confirmation.",
-		],
-	},
-	{
-		question: 'How does EscroSafe know it was delivered?',
-		answer: [
-			"Through the courier's delivery scan, or an OTP shared with you at the door, not just a status label.",
-		],
-	},
-	{
-		question: "Something's wrong with my order. What do I do?",
-		answer: [
-			"Message us through the WhatsApp link we send you. Our customer support team will get in touch and investigate. If your order hasn't arrived, we'll review the delivery evidence and decide the claim. Once we confirm it wasn't delivered, your payment will be refunded.",
-			"If the item arrives but is wrong or damaged, you can report it through the same link. We'll help you raise it with the seller, whose return and refund policy applies to product issues.",
-		],
-	},
-]
-
 // Scroll-reveal: flips a class on once a section crosses into view, then
 // stops watching — a lightweight stand-in for a real animation library,
 // used to fade/slide each section in as the shopper scrolls to it.
@@ -236,11 +200,25 @@ function useReveal() {
 
 // "What happens after you pay" video. Keep the MP4 in public/ so it is served as a static asset.
 const WHAT_HAPPENS_VIDEO = '/escrosafe-video.mp4'
-const WHAT_HAPPENS_POSTER = '' // optional thumbnail image, e.g. '/what-happens-poster.jpg'
+const WHAT_HAPPENS_POSTER = '/what-happens-poster.jpg' // optional thumbnail image, e.g. '/what-happens-poster.jpg'
 
 function PostPayVideo({ playWithSoundSignal = 0, t = (text) => text }) {
 	const [failed, setFailed] = useState(false)
 	const videoRef = useRef(null)
+	// The poster is far down the page: ask for it only when the visitor gets near, so it does not slow the top.
+	const [poster, setPoster] = useState(undefined)
+
+	useEffect(() => {
+		const video = videoRef.current
+		if (!video) return undefined
+		const observer = new IntersectionObserver(([entry]) => {
+			if (!entry.isIntersecting) return
+			setPoster(WHAT_HAPPENS_POSTER)
+			observer.disconnect()
+		}, { rootMargin: '600px' })
+		observer.observe(video)
+		return () => observer.disconnect()
+	}, [])
 
 	useEffect(() => {
 		const video = videoRef.current
@@ -267,10 +245,10 @@ function PostPayVideo({ playWithSoundSignal = 0, t = (text) => text }) {
 			ref={videoRef}
 			className="buyer-timeline-video"
 			src={WHAT_HAPPENS_VIDEO}
-			poster={WHAT_HAPPENS_POSTER || undefined}
+			poster={poster || undefined}
 			controls
 			playsInline
-			preload="metadata"
+			preload="none"
 			onError={() => setFailed(true)}
 		/>
 	)
@@ -523,8 +501,8 @@ function useChatDemo() {
 }
 */
 
-function CustomerTrust() {
-	const [language, setLanguage] = useState('en')
+function CustomerTrust({ initialLanguage = 'en' }) {
+	const [language, setLanguage] = useState(initialLanguage)
 	const t = (text) => (language === 'hi' ? HINDI_TRANSLATIONS[text] || text : text)
 	const heroRef = useRef(null)
 	const [timelineRef, timelineVisible] = useReveal()
@@ -614,7 +592,7 @@ function CustomerTrust() {
 
 			<header className={`buyer-nav${isScrolled ? ' is-scrolled' : ''}`}>
 				<div className="buyer-nav-inner">
-					<img className="buyer-brand-logo" src={escrosafeLogo.src} alt="EscroSafe" />
+					<img className="buyer-brand-logo" fetchPriority="high" src={escrosafeLogo.src} alt="EscroSafe" />
 					<img className="buyer-brand-mark" src="/short-logo-new.png" alt="EscroSafe" />
 					<nav className="buyer-nav-links" aria-label={t('Buyer protection page')}>
 						<a className={activeNavId === 'hero' ? 'is-active' : ''} href="#hero">
@@ -962,7 +940,9 @@ function CustomerTrust() {
 
 			<footer className="buyer-footer">
 				<span>© {new Date().getFullYear()} EscroSafe.</span>
-				<a href={`${MERCHANT_SITE_URL}/terms`}>{t('Terms & Conditions')}</a>
+				<a href={`${MERCHANT_SITE_URL}/customer-terms`}>{t('Terms & Conditions')}</a>
+				<a href={`${MERCHANT_SITE_URL}/privacy`}>{t('Privacy Policy')}</a>
+				{process.env.GA_ID ? <button type="button" className="buyer-footer-button" onClick={resetAnalyticsChoice}>{t('Cookie settings')}</button> : null}
 			</footer>
 		</div>
 	)

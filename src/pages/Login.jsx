@@ -66,7 +66,7 @@ function Login() {
 			<Toast title="Sign in blocked" message={toastMessage} onClose={() => setToastMessage('')} />
 			<Link className="auth-brand" to="/"><img src={escrosafeLogo} alt="EscroSafe" /></Link>
 			<form className="card form-card" onSubmit={handleSubmit}>
-				<h2>Sign In</h2>
+				<h1>Sign In</h1>
 				<p>Use your merchant email and password.</p>
 				{location.state?.message ? <p className="message success">{location.state.message}</p> : null}
 

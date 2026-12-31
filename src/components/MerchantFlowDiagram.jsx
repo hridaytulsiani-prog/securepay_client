@@ -134,7 +134,7 @@ function MerchantFlowDiagram() {
 			</div>
 
 			<div className="mfs-caption" key={step}>
-				<h3>{scene.title}</h3>
+				<h2>{scene.title}</h2>
 				<p>{scene.text}</p>
 			</div>
 

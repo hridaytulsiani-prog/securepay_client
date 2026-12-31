@@ -1,0 +1,7 @@
+# The buyer pages live on the customer site. One copy only, so search engines do not see two.
+/customer      https://escrosafe.com/customer      301
+/report-issue  https://escrosafe.com/report-issue  301
+
+# Addresses with a variable part: serve the app. Every fixed address has its own HTML file from the build,
+# and anything else gets 404.html.
+/orders/*      /app   200

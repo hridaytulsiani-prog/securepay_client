@@ -60,9 +60,6 @@ function Documentation() {
 
 	useEffect(() => {
 		window.scrollTo(0, 0)
-		const previous = document.title
-		if (DOC_PAGES[page]) document.title = `${DOC_PAGES[page].title} | EscroSafe`
-		return () => { document.title = previous }
 	}, [page])
 
 	if (!DOC_PAGES[page]) {
@@ -100,7 +97,7 @@ function Documentation() {
 							{PARTNER_STEPS.map((step, index) => (
 								<li key={step.title}>
 									<div>
-										<h3><span className="partner-number">{index + 1}</span>{step.title}</h3>
+										<h2><span className="partner-number">{index + 1}</span>{step.title}</h2>
 										<p>{step.text}</p>
 									</div>
 									<img src={step.art} alt="" />

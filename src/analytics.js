@@ -1,6 +1,7 @@
 // PostHog page analytics. Does nothing until VITE_POSTHOG_KEY is set at build time.
 // Only page visits and time on page are sent: no clicks, no form values, no screen recording.
 import posthog from 'posthog-js'
+import { startGoogleAnalytics } from './ga.js'
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY
 // Our own subdomain, a PostHog managed reverse proxy (US region).
@@ -9,6 +10,8 @@ const HOST = import.meta.env.VITE_POSTHOG_HOST || 'https://t.escrosafe.com'
 const KEEP = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid']
 // The part of a path after these words is an order number, id or token.
 const PRIVATE = /\/(orders|merchants|merchant-risk|customer-performance|merchant-issues|pa-evidence)\/[^/]+/g
+// Pages a buyer uses, although this app serves them.
+const BUYER_PAGES = /^\/(checkout|enquiry|customer|report-issue)(\/|$)/
 
 function clean(value) {
   if (value.startsWith('/')) return value.split(/[?#]/)[0].replace(PRIVATE, '/$1/:id')
@@ -26,6 +29,8 @@ function scrub(properties) {
 }
 
 export function startAnalytics(app) {
+  const appFor = (path) => (BUYER_PAGES.test(path || '') ? 'customer' : app)
+  startGoogleAnalytics({ id: import.meta.env.VITE_GA_ID, clean, appFor, privacyUrl: '/privacy' })
   if (!KEY) return
   posthog.init(KEY, {
     api_host: HOST,
@@ -42,6 +47,7 @@ export function startAnalytics(app) {
     disable_external_dependency_loading: true, // no scripts from PostHog, so the CSP stays strict
     before_send: (event) => {
       if (event) {
+        if (event.properties) event.properties.app = appFor(event.properties.$pathname)
         scrub(event.properties)
         scrub(event.$set)
         scrub(event.$set_once)
@@ -49,5 +55,4 @@ export function startAnalytics(app) {
       return event
     },
   })
-  posthog.register({ app })
 }

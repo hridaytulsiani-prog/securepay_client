@@ -217,7 +217,7 @@ function Register() {
 		<section className="auth-page auth-page-register">
 			<Link className="auth-brand" to="/"><img src={escrosafeLogo} alt="EscroSafe" /></Link>
 			<form className="card form-card" onSubmit={handleSubmit}>
-				<h2>Register</h2>
+				<h1>Register</h1>
 				<p>Create your merchant profile.</p>
 
 				<label className="auth-field" htmlFor="merchantName">

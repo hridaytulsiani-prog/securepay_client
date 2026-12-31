@@ -2,7 +2,7 @@
 // page shell) for everything under it, so a protected page never renders
 // without the nav bar around it.
 import { Navigate, Outlet } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Navbar from './Navbar'
 import CourierSetupModal from './CourierSetupModal'
 import RefundPolicyModal from './RefundPolicyModal'
@@ -91,7 +91,9 @@ function ProtectedRoute() {
 		<div className="app-layout">
 			<Navbar />
 			<main className="page-shell" id="main-content" tabIndex={-1}>
-				<Outlet />
+				<Suspense fallback={null}>
+					<Outlet />
+				</Suspense>
 			</main>
 		</div>
 	)

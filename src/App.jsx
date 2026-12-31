@@ -1,40 +1,52 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
-import ProtectedRoute from './components/ProtectedRoute'
-import Dashboard from './pages/Dashboard'
-import Enquiry from './pages/Enquiry'
+import RouteMeta from './components/RouteMeta'
+import { lazyPage } from './lazyPage'
 // EnquiryDashboard is hidden for now; keep the import path handy for restore.
 // import EnquiryDashboard from './pages/EnquiryDashboard'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import TrackOrder from './pages/TrackOrder'
-import UploadLabel from './pages/UploadLabel'
-import CourierSettings from './pages/CourierSettings'
-import Support from './pages/Support'
-import CustomerIssues from './pages/CustomerIssues'
-import Notifications from './pages/Notifications'
-import Account from './pages/Account'
 // Hidden: the order flow now lives in the separate merchant-store/ app.
 // import CreateOrder from './pages/CreateOrder'
 // import Cart from './pages/Cart'
 import LandingPage from './pages/LandingPage'
-import CustomerTrust from './pages/CustomerTrust'
-import ReportIssue from './pages/ReportIssue'
-import CheckoutRoute from './pages/CheckoutRoute'
-import Documentation from './pages/Documentation'
-import Terms from './pages/Terms'
-import CustomerTerms from './pages/CustomerTerms'
-import Privacy from './pages/Privacy'
-import PaymentResult from './pages/PaymentResult'
-import OrderReport from './pages/OrderReport'
-import Playground from './pages/Playground'
-import DemoPayment from './pages/DemoPayment'
-import DemoPaymentQr from './pages/DemoPaymentQr'
-import DemoPaymentSuccess from './pages/DemoPaymentSuccess'
 import { checkMerchantSession } from './api/auth'
 import { clearAuthSession, isAuthenticated } from './utils/storage'
 import './App.css'
 import './orderReport.css'
+
+// Each page is its own file, downloaded when first opened.
+const ProtectedRoute = lazy(() => import('./components/ProtectedRoute'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Enquiry = lazy(() => import('./pages/Enquiry'))
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const TrackOrder = lazy(() => import('./pages/TrackOrder'))
+const UploadLabel = lazy(() => import('./pages/UploadLabel'))
+const CourierSettings = lazy(() => import('./pages/CourierSettings'))
+const Support = lazy(() => import('./pages/Support'))
+const CustomerIssues = lazy(() => import('./pages/CustomerIssues'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const Account = lazy(() => import('./pages/Account'))
+const CustomerTrust = lazy(() => import('./pages/CustomerTrust'))
+const ReportIssue = lazy(() => import('./pages/ReportIssue'))
+const CheckoutRoute = lazy(() => import('./pages/CheckoutRoute'))
+const Documentation = lazyPage(() => import('./pages/Documentation'))
+const Terms = lazy(() => import('./pages/Terms'))
+const CustomerTerms = lazyPage(() => import('./pages/CustomerTerms'))
+const Privacy = lazyPage(() => import('./pages/Privacy'))
+const PaymentResult = lazy(() => import('./pages/PaymentResult'))
+const OrderReport = lazy(() => import('./pages/OrderReport'))
+const Playground = lazy(() => import('./pages/Playground'))
+const DemoPayment = /* @__PURE__ */ lazy(() => import('./pages/DemoPayment'))
+const DemoPaymentQr = /* @__PURE__ */ lazy(() => import('./pages/DemoPaymentQr'))
+const DemoPaymentSuccess = /* @__PURE__ */ lazy(() => import('./pages/DemoPaymentSuccess'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+// Called before the first render, so a page that is already in the HTML does not blank while its code loads.
+// eslint-disable-next-line react-refresh/only-export-components
+export function preloadPage(pathname) {
+  const page = pathname.startsWith('/docs/') ? Documentation : { '/privacy': Privacy, '/customer-terms': CustomerTerms }[pathname.replace(/\/$/, '')]
+  return page ? page.preload() : Promise.resolve()
+}
 
 function App() {
   const navigate = useNavigate()
@@ -104,6 +116,8 @@ function App() {
           </div>
         </aside>
       ) : null}
+      <RouteMeta />
+      <Suspense fallback={null}>
       <Routes>
       {/* /enquiry is the one public route besides login/register — it's
           where the signed WhatsApp delivery-notification link points. */}
@@ -147,16 +161,9 @@ function App() {
         <Route path="/account" element={<Account />} />
       </Route>
 
-      <Route
-        path="*"
-        element={
-          <Navigate
-            to={authed ? '/dashboard' : '/login'}
-            replace
-          />
-        }
-      />
+      <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </>
   )
 }

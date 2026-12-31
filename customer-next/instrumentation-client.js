@@ -1,6 +1,7 @@
 // PostHog page analytics. Does nothing until POSTHOG_KEY is set at build time.
 // Only page visits and time on page are sent: no clicks, no form values, no screen recording.
 import posthog from 'posthog-js'
+import { startGoogleAnalytics } from './lib/ga'
 
 const KEY = process.env.POSTHOG_KEY
 // Our own subdomain, a PostHog managed reverse proxy (US region).
@@ -26,6 +27,7 @@ function scrub(properties) {
 }
 
 function startAnalytics(app) {
+  startGoogleAnalytics({ id: process.env.GA_ID, clean, appFor: () => app, privacyUrl: '/privacy' })
   if (!KEY) return
   posthog.init(KEY, {
     api_host: HOST,

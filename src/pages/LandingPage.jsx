@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_BASE_URL } from '../api/client'
+import { resetAnalyticsChoice } from '../ga'
 import MerchantNav from '../components/MerchantNav'
 import BookCallModal from '../components/BookCallModal'
 import TermsModal from '../components/TermsModal'
@@ -134,12 +135,12 @@ function LandingPage() {
 					<div className="landing-copy">
 						<p className="landing-kicker">For your COD orders</p>
 						<h1>
-							<span>Your customers get the</span>
-							<span>confidence of COD. You</span>
+							<span>Your customers get the</span>{' '}
+							<span>confidence of COD. You</span>{' '}
 							<span>get the economics of prepaid.</span>
 						</h1>
 						<p className="landing-description">
-							<span>After a customer chooses COD, EscroSafe offers them a protected way to</span>
+							<span>After a customer chooses COD, EscroSafe offers them a protected way to</span>{' '}
 							<span>pay online, reducing RTOs, COD costs, and cash tied up in failed deliveries.</span>
 						</p>
 						<div className="landing-hero-actions">
@@ -170,7 +171,7 @@ function LandingPage() {
 					<div className="landing-partner-copy">
 						<span>Built around your existing delivery flow</span>
 						<strong>
-							<span>One prepaid flow across</span>
+							<span>One prepaid flow across</span>{' '}
 							<span>the couriers you already use.</span>
 						</strong>
 					</div>
@@ -220,7 +221,7 @@ function LandingPage() {
 					<div className="landing-section-copy">
 						<p className="landing-section-kicker">Why merchants use EscroSafe</p>
 						<h2>
-							<span>Make prepaid orders</span>
+							<span>Make prepaid orders</span>{' '}
 							<span>feel safer for both sides.</span>
 						</h2>
 						<p>EscroSafe gives merchants a trust layer for prepaid checkout: buyers commit upfront, merchants fulfill with confidence, and teams get a clearer view of every paid order.</p>
@@ -251,7 +252,7 @@ function LandingPage() {
 						<p className="landing-section-kicker">Still have a question?</p>
 						<h2>Ask us anything.</h2>
 						<p className="landing-help-lede">
-							<span>Not a merchant yet, or stuck somewhere? Send us a message and a real person</span>
+							<span>Not a merchant yet, or stuck somewhere? Send us a message and a real person</span>{' '}
 							<span>will get back to you.</span>
 						</p>
 						<ul className="landing-help-cards">
@@ -292,6 +293,8 @@ function LandingPage() {
 			<footer className="landing-footer">
 				<p>&copy; {new Date().getFullYear()} EscroSafe. All rights reserved.</p>
 				<button type="button" onClick={() => setTermsOpen(true)}>Terms and Conditions</button>
+				<Link to="/privacy">Privacy Policy</Link>
+				{import.meta.env.VITE_GA_ID ? <button type="button" onClick={resetAnalyticsChoice}>Cookie settings</button> : null}
 			</footer>
 			{termsOpen && <TermsModal onClose={closeTerms} />}
 			<BookCallModal open={bookCallOpen} onClose={() => setBookCallOpen(false)} />

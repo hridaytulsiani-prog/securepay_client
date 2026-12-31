@@ -7,7 +7,7 @@ function PaymentFlowDiagram({ t = (text) => text }) {
 			<section className="pfd-panel pfd-green">
 				<span className="pfd-num">1</span>
 				<div className="pfd-copy">
-					<h4>{t('Pay online')}</h4>
+					<h2>{t('Pay online')}</h2>
 					<p>{t('Choose EscroSafe at checkout and complete your payment securely.')}</p>
 				</div>
 				<div className="pfd-mock">
@@ -32,7 +32,7 @@ function PaymentFlowDiagram({ t = (text) => text }) {
 			<section className="pfd-panel pfd-purple">
 				<span className="pfd-num">2</span>
 				<div className="pfd-copy">
-					<h4>{t('Payment held')}</h4>
+					<h2>{t('Payment held')}</h2>
 					<p>{t('Your payment is securely held with an RBI-regulated payment aggregator until your order is confirmed.')}</p>
 				</div>
 				<div className="pfd-mock pfd-mock-held">
@@ -68,7 +68,7 @@ function PaymentFlowDiagram({ t = (text) => text }) {
 			<section className="pfd-panel pfd-blue">
 				<span className="pfd-num">3</span>
 				<div className="pfd-copy">
-					<h4>{t('Track & deliver')}</h4>
+					<h2>{t('Track & deliver')}</h2>
 					<p>{t('We track your order in real time from our store to your doorstep.')}</p>
 				</div>
 				<div className="pfd-mock pfd-mock-route">
@@ -146,7 +146,7 @@ function PaymentFlowDiagram({ t = (text) => text }) {
 			<section className="pfd-panel pfd-amber">
 				<span className="pfd-num">4</span>
 				<div className="pfd-copy">
-					<h4>{t('Confirm delivery')}</h4>
+					<h2>{t('Confirm delivery')}</h2>
 					<p>{t('Once you confirm receiving the order, the payment is released to the merchant.')}</p>
 				</div>
 				<div className="pfd-mock pfd-mock-chat">
@@ -179,7 +179,7 @@ function PaymentFlowDiagram({ t = (text) => text }) {
 					<svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" /></svg>
 				</span>
 				<div className="pfd-copy">
-					<h4>{t('If the order is not received')}</h4>
+					<h2>{t('If the order is not received')}</h2>
 					<p>{t('In case the order is not delivered to you, we will refund the amount to your bank account.')}</p>
 				</div>
 				<div className="pfd-refund-flow">
