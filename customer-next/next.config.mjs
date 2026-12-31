@@ -39,7 +39,7 @@ const nextConfig = {
   // Next only gives NEXT_PUBLIC_* variables to the browser by itself. Listing
   // these here writes their build-time values into the browser code too.
   env: {
-    GA_ID: process.env.GA_ID || '',
+    GA_ID: process.env.GA_ID || (dev ? '' : 'G-BF0TNLVH0K'),
     POSTHOG_KEY: process.env.POSTHOG_KEY || '',
     POSTHOG_HOST: process.env.POSTHOG_HOST || '',
   },

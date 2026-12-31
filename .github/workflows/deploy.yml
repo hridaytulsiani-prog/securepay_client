@@ -64,7 +64,7 @@ jobs:
           VITE_POSTHOG_KEY: phc_oPpHQJ4yAP6f8VroqKfTPtcQi2PPzFxNVw8hhJxpcdp7
           VITE_POSTHOG_HOST: https://t.escrosafe.com
           # Google Analytics measurement ID. Empty = no Google Analytics and no cookie notice.
-          VITE_GA_ID: ${{ secrets.VITE_GA_ID }}
+          VITE_GA_ID: ${{ secrets.VITE_GA_ID || 'G-BF0TNLVH0K' }}
 
 #       - name: Upload to S3
 #         env:
